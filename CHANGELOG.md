@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.1] - 2026-12-09
+
+### Added
+- **Two-Tone Filtered/Total Sidebar Badges**: Whenever a filter is active in SNVs, Structural Variants, DNA Methylation, or Tandem Repeats, the left sidebar badge displays a clearly styled `filtered/total` fraction with distinct colors for numerator and denominator.
+- **Multi-Gene & Multi-Region Live Methylation Queries**: Extended `GET /api/methylation` to evaluate comma/space-separated gene lists and genomic intervals (`chr:start-end`) live via Tabix.
+- **Clinical Report Official Branding**: Added the paired **Clínic Barcelona | Centre de Diagnòstic Biomèdic** logo to both the in-app Clinical Report view and standalone downloadable HTML/PDF reports (inline base64 PNG).
+
+### Changed
+- **Prompt-First DNA Methylation View**: Opening DNA Methylation now displays the genome-wide 5mC classification summary in the header and prompts the user to select a Virtual Gene Panel, gene list, or genomic region before rendering table rows (with an optional button to load the 16 pre-screened sentinel loci).
+- **Color-Coded Dynamic IGV Track Summary**: Replaced static text in **Active Streaming Tracks** with color-coded pills matching each track checkbox below, updating immediately when tracks are toggled.
+
+### Fixed
+- **Pinned Non-Scrolling Left Sidebar**: Locked viewport layout (`height: 100vh`) with independent scrolling on central content so the left navigation menu and its **Collapse / Expand** button remain permanently visible.
+
+---
+
 ## [1.4.0] - 2026-12-09
 
 ### Added

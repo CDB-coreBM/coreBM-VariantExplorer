@@ -2,7 +2,7 @@ from setuptools import setup, find_packages
 
 setup(
     name="coreBM-Variant_explorer",
-    version="1.4.0",
+    version="1.4.1",
     description="Clinical long-read sequencing (ONT) variant interpretation platform with SNV, SV, DNA methylation profiling, and tandem repeat expansions.",
     author="coreBM",
     packages=find_packages(),
