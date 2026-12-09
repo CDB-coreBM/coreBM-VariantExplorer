@@ -28,6 +28,35 @@ const IGV_PRESETS = {
   'H19-ASM': { locus: 'chr11:1,975,000-1,985,000', chrom: 'chr11', start: 1975000, end: 1985000, label: 'H19/IGF2 Imprinting ICR1 ASM' }
 };
 
+function updateActiveTracksSummary() {
+  const summaryEl = document.getElementById('igvActiveTracksSummary');
+  if (!summaryEl) return;
+
+  const toggleMap = [
+    ['genes', 'trackToggleGenes', true],
+    ['coverage', 'trackToggleCoverage', true],
+    ['alignment', 'trackToggleBam', false],
+    ['sv', 'trackToggleSv', true],
+    ['snv', 'trackToggleSnv', true],
+    ['methylation', 'trackToggleMeth', true],
+  ];
+
+  const activeLabels = [];
+  toggleMap.forEach(([cat, cbId, defaultChecked]) => {
+    const cb = document.getElementById(cbId);
+    const isOn = cb ? cb.checked : defaultChecked;
+    if (isOn && igvCachedTracks[cat] && igvCachedTracks[cat].length > 0) {
+      igvCachedTracks[cat].forEach(t => {
+        if (t && t.name) activeLabels.push(t.name);
+      });
+    }
+  });
+
+  summaryEl.textContent = activeLabels.length > 0
+    ? activeLabels.join(' | ')
+    : 'No streaming tracks currently selected';
+}
+
 function clearIgvTrackCache() {
   igvCachedTracks = {
     genes: [],
@@ -228,14 +257,8 @@ async function initNativeIgv(targetLocus = null) {
       }
     });
 
-    // Update Active Streaming Tracks banner dynamically
-    const summaryEl = document.getElementById('igvActiveTracksSummary');
-    if (summaryEl) {
-      const labels = tracks.map(t => t.name).filter(Boolean);
-      summaryEl.textContent = labels.length > 0
-        ? labels.join(' | ')
-        : 'Reference Genome only (no streaming files registered for this case)';
-    }
+    // Update Active Streaming Tracks banner dynamically based on active toggles
+    updateActiveTracksSummary();
 
     // Check toggle states: Alignment (BAM/CRAM) is NOT loaded by default to prevent overcomputing
     const bamCb = document.getElementById('trackToggleBam');
@@ -457,6 +480,7 @@ function setupLocusGeneSearch() {
 }
 
 async function toggleIgvTrackCategory(category, isChecked, labelForToast = null) {
+  updateActiveTracksSummary();
   if (!igvBrowserInstance) return;
   const list = igvCachedTracks[category] || [];
   if (list.length === 0) {

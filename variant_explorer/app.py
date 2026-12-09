@@ -781,40 +781,71 @@ def create_app(db_path: Optional[str] = None) -> Flask:
                 "notes": f"modkit 5mC live query across {len(calls)} CpGs"
             }
 
-        # Check if user entered a coordinate interval in either `region` or `gene` (e.g. chr17:7668000-7688000)
-        coord_input = region_str or gene
-        coord_match = re.match(r'^(chr[0-9a-zA-Z]+|[0-9a-zA-Z]+):([\d,]+)-([\d,]+)$', coord_input)
+        # Support single or comma/semicolon/space-separated list of genes and/or chr:start-end regions
+        raw_query = region_str or gene
+        query_tokens = [tok.strip() for tok in re.split(r"[\s,;]+", raw_query) if tok.strip()] if raw_query else []
+        coord_re = re.compile(r'^(chr[0-9a-zA-Z]+|[0-9a-zA-Z]+):([\d,]+)-([\d,]+)$')
 
         rows = []
         evaluation_mode = "curated_targets"
 
-        if coord_match:
-            evaluation_mode = "live_region"
-            q_chrom = coord_match.group(1)
-            if not q_chrom.startswith("chr"):
-                q_chrom = f"chr{q_chrom}"
-            q_start = int(coord_match.group(2).replace(",", ""))
-            q_end = int(coord_match.group(3).replace(",", ""))
-            if q_end > q_start:
-                bed_p, h1_p, h2_p = _resolve_bed_paths()
-                if bed_p:
-                    import pysam
-                    with pysam.TabixFile(bed_p) as tb:
-                        tb1 = pysam.TabixFile(h1_p) if (h1_p and os.path.isfile(h1_p) and os.path.isfile(f"{h1_p}.tbi")) else None
-                        tb2 = pysam.TabixFile(h2_p) if (h2_p and os.path.isfile(h2_p) and os.path.isfile(f"{h2_p}.tbi")) else None
-                        try:
+        if query_tokens and (len(query_tokens) > 1 or coord_re.match(query_tokens[0])):
+            evaluation_mode = "live_multi_query"
+            cursor.execute("SELECT * FROM methylation_regions WHERE case_id = ?", (case_id,))
+            stored_by_gene = {str(r["gene_symbol"]).upper(): dict(r) for r in cursor.fetchall() if r["gene_symbol"]}
+
+            bed_p, h1_p, h2_p = _resolve_bed_paths()
+            from .gene_catalog import search_genes
+            import pysam
+            tb = pysam.TabixFile(bed_p) if bed_p else None
+            tb1 = pysam.TabixFile(h1_p) if (tb and h1_p and os.path.isfile(h1_p) and os.path.isfile(f"{h1_p}.tbi")) else None
+            tb2 = pysam.TabixFile(h2_p) if (tb and h2_p and os.path.isfile(h2_p) and os.path.isfile(f"{h2_p}.tbi")) else None
+            seen_keys = set()
+            try:
+                for tok in query_tokens[:200]:
+                    cm = coord_re.match(tok)
+                    if cm:
+                        q_chrom = cm.group(1) if cm.group(1).startswith("chr") else f"chr{cm.group(1)}"
+                        q_start = int(cm.group(2).replace(",", ""))
+                        q_end = int(cm.group(3).replace(",", ""))
+                        if q_end <= q_start:
+                            continue
+                        key = f"{q_chrom}:{q_start}-{q_end}"
+                        if key in seen_keys:
+                            continue
+                        seen_keys.add(key)
+                        if tb:
                             rec = _eval_live_locus(tb, tb1, tb2, f"{q_chrom}:{q_start:,}-{q_end:,}", q_chrom, q_start, q_end, "Custom Genomic Region")
                             if rec:
                                 rows.append(rec)
-                        finally:
-                            if tb1: tb1.close()
-                            if tb2: tb2.close()
-                else:
-                    cursor.execute(
-                        "SELECT * FROM methylation_regions WHERE case_id = ? AND chrom = ? AND NOT (end < ? OR start > ?) ORDER BY percent_modified DESC",
-                        (case_id, q_chrom, q_start, q_end)
-                    )
-                    rows = [dict(r) for r in cursor.fetchall()]
+                        else:
+                            cursor.execute(
+                                "SELECT * FROM methylation_regions WHERE case_id = ? AND chrom = ? AND NOT (end < ? OR start > ?) ORDER BY percent_modified DESC",
+                                (case_id, q_chrom, q_start, q_end)
+                            )
+                            rows.extend([dict(r) for r in cursor.fetchall()])
+                    else:
+                        g_up = tok.upper()
+                        if g_up in seen_keys:
+                            continue
+                        seen_keys.add(g_up)
+                        if g_up in stored_by_gene:
+                            rows.append(stored_by_gene[g_up])
+                        elif tb:
+                            matches = search_genes(g_up, limit=5)
+                            exact = next((m for m in matches if m.get("symbol", "").upper() == g_up), None)
+                            if exact:
+                                rec = _eval_live_locus(
+                                    tb, tb1, tb2, exact["symbol"], exact["chrom"], int(exact["start"]), int(exact["end"]),
+                                    "Gene Locus (Live 5mC)",
+                                    exact.get("description") or f"Live modkit 5mC evaluation for {exact['symbol']}"
+                                )
+                                if rec:
+                                    rows.append(rec)
+            finally:
+                if tb: tb.close()
+                if tb1: tb1.close()
+                if tb2: tb2.close()
         elif panel_id:
             evaluation_mode = "virtual_panel"
             cursor.execute("SELECT gene_list_json FROM gene_panel_versions WHERE panel_id = ? AND is_active = 1", (int(panel_id),))

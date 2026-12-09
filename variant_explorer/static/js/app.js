@@ -8,6 +8,31 @@ const AppState = {
   svPage: 1,
   svPageSize: 50,
   selectedVariant: null,
+  caseTotals: { snv: 0, sv: 0, meth: 0, repeats: 0 },
+};
+
+window.updateSidebarBadgeCount = function(category, filteredCount, isFiltered = false) {
+  const map = {
+    snv: 'badgeSnvCount',
+    sv: 'badgeSvCount',
+    meth: 'badgeMethCount',
+    repeats: 'badgeRepeatsCount',
+  };
+  const el = document.getElementById(map[category]);
+  if (!el) return;
+  const total = AppState.caseTotals[category] || 0;
+  const fNum = Number(filteredCount || 0);
+  if (isFiltered && total > 0 && fNum !== total) {
+    el.textContent = `${fNum.toLocaleString()}/${total.toLocaleString()}`;
+    el.title = `Showing ${fNum.toLocaleString()} filtered of ${total.toLocaleString()} total`;
+  } else if (isFiltered && total > 0 && fNum === total) {
+    el.textContent = `${fNum.toLocaleString()}/${total.toLocaleString()}`;
+    el.title = `Showing ${fNum.toLocaleString()} of ${total.toLocaleString()} total`;
+  } else {
+    const val = (filteredCount !== null && filteredCount !== undefined) ? fNum : total;
+    el.textContent = val.toLocaleString();
+    el.title = `${val.toLocaleString()} total`;
+  }
 };
 
 function showToast(message, type = 'info') {
@@ -198,22 +223,34 @@ function updateHeaderBadges(caseData) {
   const bSv = document.getElementById('badgeSvCount');
   const bMeth = document.getElementById('badgeMethCount');
   const bRepeats = document.getElementById('badgeRepeatsCount');
+  const totalSnv = snvM.total_snv || 0;
+  const totalSv = svM.total_sv || 0;
+  const totalMeth = methM.total_regions || 0;
+  const repM = caseData.repeats_metrics || {};
+  const totalRepeats = (repM.total_repeats !== undefined && repM.total_repeats !== null) ? repM.total_repeats : 0;
+
+  AppState.caseTotals = {
+    snv: totalSnv,
+    sv: totalSv,
+    meth: totalMeth,
+    repeats: totalRepeats,
+  };
+
   if (bSnv) {
-    bSnv.textContent = (snvM.total_snv || 0).toLocaleString();
+    bSnv.textContent = totalSnv.toLocaleString();
     if (c.case_id === 'HG002-GIAB-ONT-R10') {
       bSnv.title = '27,939 GIAB CMRG Medical Gene calls + 3,923,548 WGS Truth Set Small Variants';
     }
   }
   if (bSv) {
-    bSv.textContent = (svM.total_sv || 0).toLocaleString();
+    bSv.textContent = totalSv.toLocaleString();
     if (c.case_id === 'HG002-GIAB-ONT-R10') {
       bSv.title = '250 GIAB CMRG Medical Gene SVs + 74,012 WGS Tier 1 SVs';
     }
   }
-  if (bMeth) bMeth.textContent = (methM.total_regions || 0).toLocaleString();
+  if (bMeth) bMeth.textContent = totalMeth.toLocaleString();
   if (bRepeats) {
-    const repM = caseData.repeats_metrics || {};
-    bRepeats.textContent = (repM.total_repeats !== undefined && repM.total_repeats !== null ? repM.total_repeats : 0).toLocaleString();
+    bRepeats.textContent = totalRepeats.toLocaleString();
   }
 
   const sSample = document.getElementById('snvSummarySample');

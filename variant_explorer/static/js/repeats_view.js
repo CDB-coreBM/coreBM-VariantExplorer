@@ -203,6 +203,10 @@ function filterAndRenderRepeats() {
   });
 
   renderRepeatsTable(filtered);
+  const hasRepFilter = Boolean(q || statusFilter);
+  if (typeof window.updateSidebarBadgeCount === 'function') {
+    window.updateSidebarBadgeCount('repeats', filtered.length, hasRepFilter);
+  }
 }
 
 function renderRepeatsTable(repeats) {

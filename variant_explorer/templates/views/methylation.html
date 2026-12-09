@@ -4,15 +4,15 @@
   <div class="case-summary-card">
     <div class="summary-meta-group">
       <div class="meta-item">
-        <span class="meta-label">Modification Assay</span>
-        <span class="meta-value">ONT Direct 5mC / 5hmC (Dorado + modkit)</span>
+        <span class="meta-label">Genome-Wide 5mC Callset</span>
+        <span class="meta-value" id="methGenomeScopeLabel" style="color: #0369a1; font-weight: 700;">ONT Direct 5mC / 5hmC (Dorado + modkit)</span>
       </div>
       <div class="meta-item">
-        <span class="meta-label">Evaluated Regions</span>
+        <span class="meta-label">Shown / Evaluated Loci</span>
         <span class="meta-value" id="methSummaryTotal" style="color: #0b2545; font-weight: 800;">-</span>
       </div>
       <div class="meta-item">
-        <span class="meta-label">Mean 5mC % (Across Regions)</span>
+        <span class="meta-label">Mean 5mC % (Shown Loci)</span>
         <span class="meta-value" id="methSummaryGlobalMean" style="color: var(--medical-teal); font-weight: 800;">-</span>
       </div>
     </div>
@@ -22,6 +22,15 @@
       <div class="stat-pill warning" title="Regions with Mean 5mC between 20% and 59.9%"><span id="pillIntermediateMeth">0</span> Intermediate (20–59%)</div>
       <div class="stat-pill success" title="Regions with Mean 5mC < 20%"><span id="pillNormalMeth">0</span> Unmethylated / Low (&lt;20%)</div>
       <div class="stat-pill info" title="Regions with confirmed Allele-Specific Methylation (HP1 vs HP2)"><span id="pillAsmCount">0</span> ASM Imprinting</div>
+    </div>
+  </div>
+
+  <!-- Genome-Wide Methylation Exploration Guidance Banner -->
+  <div id="methGuidanceBanner" style="background: #f0f9ff; border: 1px solid #bae6fd; border-left: 4px solid #0284c7; border-radius: 6px; padding: 0.65rem 1rem; margin-bottom: 1rem; font-size: 0.82rem; color: #0c4a6e; display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap;">
+    <div>
+      <i class="fa-solid fa-dna" style="color: #0284c7; margin-right: 0.4rem;"></i>
+      <strong>Genome-Wide 5mC Exploration:</strong>
+      <span id="methGuidanceText">By default, 16 curated sentinel clinical loci (promoters &amp; imprinting regions) are summarized below. To evaluate additional genes or regions across the genome, select a <strong>Virtual Gene Panel</strong>, enter a <strong>gene or comma-separated gene list</strong> (e.g. <code>BRCA1, BRCA2, PALB2</code>), or enter a <strong>genomic interval</strong> (<code>chr17:7668000-7688000</code>).</span>
     </div>
   </div>
 

@@ -13,11 +13,13 @@
 
   <div class="table-card" style="padding: 2rem; background: #ffffff;">
     <!-- Clinical Report Header -->
-    <div style="display: flex; justify-content: space-between; border-bottom: 2px solid #0b2545; padding-bottom: 1rem; margin-bottom: 1.5rem;">
-      <div>
-        <div style="font-size: 1.4rem; font-weight: 800; color: #0b2545;">HOSPITAL CLÍNIC DE BARCELONA</div>
-        <div style="font-size: 0.85rem; color: #64748b;">Centre de Diagnòstic Biomèdic (CDB) - Genòmica Clínica</div>
-        <div style="font-size: 0.85rem; color: #64748b;">C/ Villarroel 170, 08036 Barcelona</div>
+    <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #0b2545; padding-bottom: 1rem; margin-bottom: 1.5rem; gap: 1rem; flex-wrap: wrap;">
+      <div style="display: flex; align-items: center; gap: 1.25rem; flex-wrap: wrap;">
+        <img src="{{ url_for('static', filename='img/clinic_cdb_logo.png') }}" alt="Clínic Barcelona · Centre de Diagnòstic Biomèdic" style="height: 46px; width: auto; display: block; object-fit: contain;">
+        <div style="border-left: 1px solid #cbd5e1; padding-left: 1rem;">
+          <div style="font-size: 1.15rem; font-weight: 800; color: #0b2545;">CoreBM · Genòmica Clínica</div>
+          <div style="font-size: 0.82rem; color: #64748b;">C/ Villarroel 170, 08036 Barcelona</div>
+        </div>
       </div>
       <div style="text-align: right;">
         <div style="font-size: 1.1rem; font-weight: 700; color: #0077b6;">DIAGNOSTIC REPORT</div>

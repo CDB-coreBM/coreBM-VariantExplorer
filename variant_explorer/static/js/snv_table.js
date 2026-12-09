@@ -56,6 +56,10 @@ async function loadSnvVariants(resetPage = false) {
     renderSnvTable(snvData);
     updateSnvPagination(result);
     updateSnvStats(result.metrics || result);
+    const hasSnvFilter = Boolean(panel || gene.trim() || acmg || consequence || minVaf || minDp || phasedOnly === 'true');
+    if (typeof window.updateSidebarBadgeCount === 'function') {
+      window.updateSidebarBadgeCount('snv', snvTotal, hasSnvFilter);
+    }
   } catch (err) {
     console.error('Error fetching SNVs:', err);
     tbody.innerHTML = '<tr><td colspan="11" style="text-align: center; color: var(--badge-pathogenic); padding: 2rem;">Error loading variants</td></tr>';
@@ -275,7 +279,8 @@ async function inspectSnvDetail(variantId) {
         <span class="drawer-kv-label">Somatic Tier:</span>
         <span class="drawer-kv-value">${getSomaticTierBadgeHtml(v.somatic_tier)}</span>
         <span class="drawer-kv-label">ClinVar:</span>
-        <span class="drawer-kv-value">${v.clinvar_sig || v.clinvar_significance || 'Not reported'}</span>
+        <span class="drawer-kv-value">${v.clinvar_sig || v.clinvar_significance || 'Not reported'}${v.disease_name ? ` (${v.disease_name})` : ''}</span>
+        ${v.rsid ? `<span class="drawer-kv-label">dbSNP:</span><span class="drawer-kv-value"><a href="https://www.ncbi.nlm.nih.gov/snp/${v.rsid}" target="_blank" rel="noopener" style="color: var(--clinical-blue);">${v.rsid} <i class="fa-solid fa-arrow-up-right-from-square" style="font-size:0.7rem;"></i></a></span>` : ''}
       </div>
     </div>
 

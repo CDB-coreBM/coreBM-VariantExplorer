@@ -245,6 +245,19 @@ class ClinicalReportGenerator:
         if not repeat_rows:
             repeat_rows = '<tr><td colspan="7" class="text-muted text-center">No short tandem repeat expansions or pathogenic STR alleles identified.</td></tr>'
 
+        # Embed official Clínic Barcelona | CDB logo as inline base64 data URI for standalone HTML/PDF export
+        logo_html = ""
+        try:
+            import base64
+            import os
+            logo_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "static", "img", "clinic_cdb_logo.png")
+            if os.path.isfile(logo_path):
+                with open(logo_path, "rb") as lf:
+                    b64 = base64.b64encode(lf.read()).decode("ascii")
+                logo_html = f'<img src="data:image/png;base64,{b64}" alt="Clínic Barcelona · Centre de Diagnòstic Biomèdic" style="height: 44px; width: auto; display: block; margin-bottom: 0.35rem;" />'
+        except Exception:
+            logo_html = ""
+
         html = f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -295,6 +308,7 @@ class ClinicalReportGenerator:
 
   <div class="header">
     <div>
+      {logo_html}
       <h1 class="lab-title">{report_data['laboratory']}</h1>
       <div style="font-size: 0.9rem; color: #475569;">Molecular Pathology &amp; Long-Read Sequencing Diagnostics</div>
     </div>

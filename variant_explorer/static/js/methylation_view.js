@@ -62,6 +62,22 @@ async function loadMethylationRegions() {
     const methTotalEl = document.getElementById('methSummaryTotal');
     if (methTotalEl) methTotalEl.textContent = methData.length.toLocaleString();
 
+    const scopeEl = document.getElementById('methGenomeScopeLabel');
+    if (scopeEl) {
+      scopeEl.textContent = result.has_live_bedmethyl
+        ? 'Whole-Genome modkit 5mC (Live Tabix Indexed)'
+        : 'Ingested Clinical Methylation Regions';
+    }
+
+    const hasMethFilter = Boolean(panelId || gene || target || minPercent || asmOnly === 'true');
+    if (typeof window.updateSidebarBadgeCount === 'function') {
+      if (result.evaluation_mode === 'virtual_panel' || result.evaluation_mode === 'live_multi_query' || result.evaluation_mode === 'live_gene') {
+        window.updateSidebarBadgeCount('meth', methData.length, false);
+      } else {
+        window.updateSidebarBadgeCount('meth', methData.length, hasMethFilter);
+      }
+    }
+
     // If methylartist is empty or newly loaded, load the first gene or preset; otherwise clear stale plot
     if (methData.length > 0) {
       const gInputEl = document.getElementById('maGeneInput');

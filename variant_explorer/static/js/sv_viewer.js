@@ -110,6 +110,10 @@ async function loadSvVariants(resetPage = false) {
     renderSvTable(svData);
     updateSvPagination(result);
     updateSvStats(result.metrics || result);
+    const hasSvFilter = Boolean(panel || gene.trim() || svType || minLen || maxLen || minSupport);
+    if (typeof window.updateSidebarBadgeCount === 'function') {
+      window.updateSidebarBadgeCount('sv', svTotal, hasSvFilter);
+    }
   } catch (tableErr) {
     console.error('Error fetching SV table data:', tableErr);
     if (tbody) {
