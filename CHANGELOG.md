@@ -7,6 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.4.0] - 2026-12-09
+
+### Added
+- **Native EPI2ME `wf-human-variation` Web UI & Dynamic Discovery**:
+  - Added `discover_epi2me_files()` supporting any `--sample_name` prefix (no longer hardcoded to `bam_pass.*`), automatically detecting SNV, SV, CNV, STR, phased `bedMethyl` (aggregate, H1, H2), BigWigs (5mC, H1, H2), CRAM/BAM alignments, `stats.json`, and local GRCh38 reference FASTA from `params.json`.
+  - Added `POST /api/cases/scan_epi2me` and `POST /api/cases/import_epi2me` REST endpoints and wired the Web UI **New Case / Ingest** modal with both **EPI2ME Directory (with Scan preview)** and **Manual File Upload** workflows.
+- **Genome-Wide DNA Methylation & Virtual Gene Panel Filtering**:
+  - Added **Virtual Gene Panel** selector (`#methPanelFilter`) and arbitrary gene / `chr:start-end` live Tabix evaluation on `GET /api/methylation`, enabling on-the-fly 5mC and HP1/HP2 ASM quantification across any gene or panel in the genome.
+  - Added a top-level **Mean 5mC % Classification Summary** banner reporting Evaluated Regions, Global Mean 5mC %, Hypermethylated (≥60%), Intermediate (20–59%), Unmethylated/Low (<20%), and ASM Imprinting counts.
+  - Enhanced `/api/methylation/methylartist` and `methylartist_visualizer.py` to plot real per-CpG 5mC dots, phased HP1/HP2 curves from Tabix-indexed `bedMethyl` files, and canonical RefSeq exons.
+- **Hospital Clínic Barcelona · CDB Brand Architecture & Resizable Sidebar**:
+  - Integrated the official paired **Clínic Barcelona | Centre de Diagnòstic Biomèdic** logo in the upper-left header.
+  - Added a draggable, collapsible left sidebar (ported from `coreBM-panel_explorer`) that snaps to large centered icons (`72px`) with tooltips when dragged narrow or toggled via `Ctrl+B`.
+- **Detail Drawer Close Action & Compact SV Table Rows**:
+  - Added an explicit **Close** button to the right-side variant detail drawer footer and capped drawer title wrapping.
+  - Truncated Structural Variant `Overlap Gene(s)` cells beyond 5 genes with a `... (+N)` hover tooltip and click-to-expand inline gene list, plus direct **IGV** inspection buttons on every SV row.
+
+### Changed
+- **Upgraded IGV.js to v3.1.4 & Light Clinical Theme**:
+  - Upgraded vendored `igv.min.js` from v2.15 to **v3.1.4**, fixing `RangeError: Offset is outside the bounds of the DataView` when streaming ONT `modkit` / Rust `bigtools` BigWig files (`chromTreeOffset` at end of file).
+  - Switched IGV Multi-Track Locus, Methylartist Studio, and Circos Fusion Viewer to a high-contrast light clinical theme while preserving the dark header, left sidebar, and Virtual Panel Manager.
+  - Added horizontal 50% / 60% guide lines (`autoscale: false, min: 0, max: 100`) to IGV 5mC Aggregate, HP1, and HP2 BigWig tracks.
+- **Prioritized Circos SV Rendering**:
+  - Updated `/api/variants/sv/circos` to prioritize up to 300 clinically relevant / large / inter-chromosomal SVs (with `sv_type` filtering and `total_sv_count`), preventing browser freezes on 38k+ WGS SV callsets and skipping unplaced contigs.
+
+### Fixed
+- **5mC vs 5hmC Dilution Bug**: Filtered `modkit bedMethyl` rows strictly to 5mC (`col[3] == 'm'`) so 5hmC (`h`) rows no longer halve reported 5mC percentages.
+- **Authentic EPI2ME `stats.json` & Sniffles2/Spectre Parsing**: Parsed official capitalized `wf-human-variation` `stats.json` keys with Zero Simulation defaults; parsed real Sniffles2 `DR+DV` depth, `VAF`, `STRAND`, normalized `chr2`, filtered `intergenic_region` pseudo-genes, and extracted Spectre `FORMAT/CN`.
+- **IGV Track Classification & Cross-Case Isolation**: Tagged tracks with explicit `category` fields so EPI2ME SNV, SV, CNV, STR, and phased 5mC BigWig tracks are never dropped or misclassified; reset IGV, Circos, and Methylation caches on case switch; added CRAM + local reference FASTA support in `igv_manager.py`.
+- **Tandem Repeats Tooltip Viewport Clamping**: Switched `#repeatsPlotTooltip` to `position: fixed` with automatic viewport edge flipping so hover cards always stay inside visible space.
+- **Security & Endpoint Fixes**: Replaced `LIKE '%basename'` in `/api/stream/files` with exact normalized path matching; fixed `get_case_report_findings` import/argument order in `/api/reports/<case_id>/download`; fixed `addSvToReportFromCircos` (`renderComplexVariantInspector`) and `inspectMethInLocusTrack` (`jumpToLocusRange`).
+- **Testing**: Added `tests/test_v14_epi2me_sv_meth_igv.py` bringing the suite to 80 passing tests.
+
+---
+
 ## [1.3.0] - 2026-10-20
 
 ### Added

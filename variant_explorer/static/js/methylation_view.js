@@ -2,6 +2,15 @@
 let methData = [];
 let currentMethylartistSvg = '';
 
+window.resetMethylationCache = function() {
+  methData = [];
+  currentMethylartistSvg = '';
+  const container = document.getElementById('methylartistContainer');
+  if (container) {
+    container.innerHTML = '<div style="color: #94a3b8; text-align: center; padding: 3rem;">Select a methylation region to render authentic 5mC epigenetic tracks.</div>';
+  }
+};
+
 async function loadMethylationRegions() {
   if (!AppState.activeCaseId) {
     const tbody = document.getElementById('methTableBody');
@@ -15,12 +24,14 @@ async function loadMethylationRegions() {
     return;
   }
 
+  const pEl = document.getElementById('methPanelFilter');
   const gEl = document.getElementById('methGeneFilter');
   const tEl = document.getElementById('methTargetFilter');
   const mEl = document.getElementById('methMinPercentFilter');
   const aEl = document.getElementById('methAsmOnlyFilter');
 
-  const gene = (gEl && gEl.value) || '';
+  const panelId = (pEl && pEl.value) || '';
+  const gene = (gEl && gEl.value.trim()) || '';
   const target = (tEl && tEl.value) || '';
   const minPercent = (mEl && mEl.value) || '';
   const asmOnly = (aEl && aEl.checked) ? 'true' : 'false';
@@ -32,6 +43,7 @@ async function loadMethylationRegions() {
     min_percent: minPercent,
     asm_only: asmOnly,
   });
+  if (panelId) params.append('panel_id', panelId);
 
   const tbody = document.getElementById('methTableBody');
   if (tbody) {
@@ -47,13 +59,21 @@ async function loadMethylationRegions() {
 
     renderMethTable(methData);
     updateMethStats(methData);
+    const methTotalEl = document.getElementById('methSummaryTotal');
+    if (methTotalEl) methTotalEl.textContent = methData.length.toLocaleString();
 
-    // If methylartist is empty or newly loaded, load the first gene or preset
+    // If methylartist is empty or newly loaded, load the first gene or preset; otherwise clear stale plot
     if (methData.length > 0) {
       const gInputEl = document.getElementById('maGeneInput');
       const activeGene = gInputEl ? gInputEl.value.trim() : '';
       const matching = methData.find((m) => m.gene_symbol === activeGene) || methData[0];
       loadMethylartistPlot(matching.gene_symbol, matching.chrom, matching.start, matching.end);
+    } else {
+      currentMethylartistSvg = '';
+      const container = document.getElementById('methylartistContainer');
+      if (container) {
+        container.innerHTML = '<div style="color: #94a3b8; text-align: center; padding: 3rem;">No sequenced methylation regions found for this case with the current filters.</div>';
+      }
     }
   } catch (err) {
     console.error('Error fetching methylation:', err);
@@ -88,9 +108,10 @@ function renderMethTable(regions) {
       : '<span style="color: #94a3b8;">Biallelic</span>';
 
     const covVal = r.n_valid_cov || r.mean_valid_coverage || 0;
-    const nMod = r.n_mod || 0;
-    const nCanon = r.n_canonical || 0;
-    const totalSites = nMod + nCanon;
+    const notesCpgMatch = (r.notes || '').match(/across\s+(\d+)\s+CpGs/i);
+    const cpgCountDisplay = notesCpgMatch
+      ? `${Number(notesCpgMatch[1]).toLocaleString()} CpGs`
+      : ((r.n_mod || 0) + (r.n_canonical || 0) > 0 ? `${((r.n_mod || 0) + (r.n_canonical || 0)).toLocaleString()} calls` : '-');
 
     return `
       <tr onclick="selectMethRegion('${r.gene_symbol}', '${r.chrom}', ${r.start}, ${r.end}, '${r.id}')" style="cursor: pointer;">
@@ -98,7 +119,7 @@ function renderMethTable(regions) {
         <td><span style="font-family: monospace; font-size: 0.8rem;">${r.chrom}:${r.start.toLocaleString()}-${r.end.toLocaleString()}</span></td>
         <td><span class="badge badge-tier-4">${r.region_type || 'Promoter CpG'}</span></td>
         <td>${methBadge}</td>
-        <td>${totalSites > 0 ? totalSites + ' CpGs' : '-'}</td>
+        <td>${cpgCountDisplay}</td>
         <td>${covVal ? covVal.toFixed(1) : 0}x</td>
         <td><span style="font-size: 0.82rem;">${r.clinical_significance || 'Epigenetic biomarker'}</span></td>
         <td>${asmBadge}</td>
@@ -148,15 +169,12 @@ function selectMethRegion(gene, chrom, start, end, id) {
 }
 
 function inspectMethInLocusTrack(chrom, start, end) {
-  if (typeof switchView === 'function') {
+  if (typeof window.jumpToLocusRange === 'function') {
+    window.jumpToLocusRange(chrom, start, end);
+  } else if (typeof window.jumpToLocus === 'function') {
+    window.jumpToLocus(chrom, Math.round((Number(start) + Number(end)) / 2));
+  } else if (typeof switchView === 'function') {
     switchView('locus-view');
-    const locInput = document.getElementById('locusSearchInput');
-    if (locInput) {
-      locInput.value = `${chrom}:${start}-${end}`;
-    }
-    if (typeof igvGoTo === 'function') {
-      igvGoTo(`${chrom}:${start}-${end}`);
-    }
   }
 }
 
@@ -233,16 +251,16 @@ async function loadMethylartistPlot(gene, chrom, start, end) {
   } catch (err) {
     console.warn('Methylartist plot rendering notice:', err);
     container.innerHTML = `
-      <div style="background: #1e293b; border: 1px solid #ef4444; border-radius: 8px; padding: 2.5rem 1.5rem; text-align: center; color: #f8fafc; max-width: 650px; margin: 2rem auto; box-shadow: 0 10px 25px rgba(0,0,0,0.4);">
-        <div style="width: 50px; height: 50px; line-height: 50px; border-radius: 50%; background: rgba(239, 68, 68, 0.15); color: #ef4444; font-size: 1.5rem; margin: 0 auto 1rem auto;">
+      <div style="background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 2.25rem 1.5rem; text-align: center; color: #1e293b; max-width: 650px; margin: 2rem auto; box-shadow: 0 4px 12px rgba(15,23,42,0.08);">
+        <div style="width: 50px; height: 50px; line-height: 50px; border-radius: 50%; background: #fee2e2; color: #dc2626; font-size: 1.5rem; margin: 0 auto 1rem auto;">
           <i class="fa-solid fa-triangle-exclamation"></i>
         </div>
-        <h4 style="margin: 0 0 0.5rem 0; font-size: 1.15rem; color: #fca5a5;">No Methylation Data for "${displayTarget}"</h4>
-        <p style="font-size: 0.85rem; color: #cbd5e1; margin-bottom: 1.25rem; line-height: 1.5;">
+        <h4 style="margin: 0 0 0.5rem 0; font-size: 1.1rem; color: #991b1b;">No Methylation Data for "${displayTarget}"</h4>
+        <p style="font-size: 0.85rem; color: #475569; margin-bottom: 1.25rem; line-height: 1.5;">
           ${err.message || 'No authentic methylation records found.'}<br>
-          <strong style="color: #94a3b8;">Zero Simulation Policy:</strong> This platform does not generate fabricated exon models or synthetic CpG calls. Only verified sequenced loci with Dorado / modkit bedMethyl calls are plotted.
+          <strong style="color: #0f172a;">Zero Simulation Policy:</strong> Only verified sequenced loci with Dorado / modkit bedMethyl calls are plotted.
         </p>
-        <div style="font-size: 0.8rem; color: #94a3b8; margin-bottom: 0.75rem;">Select an authentic sequenced clinical locus:</div>
+        <div style="font-size: 0.8rem; color: #64748b; margin-bottom: 0.75rem;">Select an authentic sequenced clinical locus:</div>
         <div style="display: flex; gap: 0.5rem; justify-content: center; flex-wrap: wrap;">
           <button class="btn btn-secondary" onclick="loadMethylartistPreset('MLH1', 'chr3', 36993100, 36993600)">MLH1</button>
           <button class="btn btn-secondary" onclick="loadMethylartistPreset('TP53', 'chr17', 7676000, 7676600)">TP53</button>
@@ -294,20 +312,31 @@ function zoomMethylartist(factor) {
 }
 
 function updateMethStats(regions) {
-  let hyper = 0, asm = 0, normal = 0;
-  regions.forEach((r) => {
-    const pctVal = r.percent_modified !== null && r.percent_modified !== undefined ? r.percent_modified : (r.mean_methylated_pct || 0);
+  let hyper = 0, intermediate = 0, low = 0, asm = 0;
+  let pctSum = 0;
+  (regions || []).forEach((r) => {
+    const pctVal = Number(r.percent_modified !== null && r.percent_modified !== undefined ? r.percent_modified : (r.mean_methylated_pct || 0));
+    pctSum += pctVal;
     if (pctVal >= 60.0) hyper++;
-    else normal++;
+    else if (pctVal >= 20.0) intermediate++;
+    else low++;
     if (r.is_asm === 1 || r.is_allele_specific) asm++;
   });
 
   const pHyper = document.getElementById('pillHypermethylated');
+  const pInter = document.getElementById('pillIntermediateMeth');
   const pAsm = document.getElementById('pillAsmCount');
   const pNorm = document.getElementById('pillNormalMeth');
-  if (pHyper) pHyper.textContent = hyper;
-  if (pAsm) pAsm.textContent = asm;
-  if (pNorm) pNorm.textContent = normal;
+  const gMean = document.getElementById('methSummaryGlobalMean');
+  if (pHyper) pHyper.textContent = hyper.toLocaleString();
+  if (pInter) pInter.textContent = intermediate.toLocaleString();
+  if (pNorm) pNorm.textContent = low.toLocaleString();
+  if (pAsm) pAsm.textContent = asm.toLocaleString();
+  if (gMean) {
+    gMean.textContent = (regions && regions.length > 0)
+      ? `${(pctSum / regions.length).toFixed(1)}%`
+      : '-';
+  }
 }
 
 function inspectMethDetail(methId) {
@@ -346,7 +375,7 @@ function inspectMethDetail(methId) {
         <span class="drawer-kv-label">Imprinting (ASM):</span>
         <span class="drawer-kv-value">${isAsm ? '<strong style="color: #0284c7;">Allele-Specific Methylation Confirmed</strong>' : 'Biallelic methylation'}</span>
         <span class="drawer-kv-label">Haplotype 1 / 2:</span>
-        <span class="drawer-kv-value">HP1: ${r.hp1_percent ? r.hp1_percent.toFixed(1) : '0'}% | HP2: ${r.hp2_percent ? r.hp2_percent.toFixed(1) : '0'}%</span>
+        <span class="drawer-kv-value">HP1: ${r.hp1_percent !== null && r.hp1_percent !== undefined ? Number(r.hp1_percent).toFixed(1) + '%' : '-'} | HP2: ${r.hp2_percent !== null && r.hp2_percent !== undefined ? Number(r.hp2_percent).toFixed(1) + '%' : '-'}</span>
       </div>
     </div>
 
@@ -396,11 +425,11 @@ function setupMethylationGeneAutocomplete() {
           }
 
           maDropdown.innerHTML = genes.map((g) => `
-            <div class="gene-suggest-item" style="padding: 0.5rem 0.85rem; cursor: pointer; border-bottom: 1px solid #1e293b;" 
+            <div class="gene-suggest-item" style="padding: 0.5rem 0.85rem; cursor: pointer; border-bottom: 1px solid #e2e8f0; color: #0f172a;" 
                  data-symbol="${g.symbol}" data-chrom="${g.chrom}" data-start="${g.start}" data-end="${g.end}">
               <div style="display: flex; justify-content: space-between; align-items: center;">
-                <strong style="color: #38bdf8; font-size: 0.82rem;">${g.symbol}</strong>
-                <span style="font-family: monospace; font-size: 0.72rem; color: #94a3b8;">${g.chrom}:${g.start.toLocaleString()}-${g.end.toLocaleString()}</span>
+                <strong style="color: #0369a1; font-size: 0.82rem;">${g.symbol}</strong>
+                <span style="font-family: monospace; font-size: 0.72rem; color: #64748b;">${g.chrom}:${g.start.toLocaleString()}-${g.end.toLocaleString()}</span>
               </div>
               <div style="font-size: 0.7rem; color: #64748b; margin-top: 2px;">${g.description || g.source}</div>
             </div>
@@ -408,7 +437,7 @@ function setupMethylationGeneAutocomplete() {
           maDropdown.style.display = 'block';
 
           maDropdown.querySelectorAll('.gene-suggest-item').forEach((item) => {
-            item.addEventListener('mouseenter', () => { item.style.background = '#1e293b'; });
+            item.addEventListener('mouseenter', () => { item.style.background = '#f1f5f9'; });
             item.addEventListener('mouseleave', () => { item.style.background = 'transparent'; });
             item.addEventListener('click', () => {
               const sym = item.getAttribute('data-symbol');
@@ -451,42 +480,62 @@ function setupMethylationGeneAutocomplete() {
     });
   }
 
-  // Table filter autocomplete
+  // Table filter autocomplete (searches full gene catalog for live genome-wide evaluation)
   const filterInput = document.getElementById('methGeneFilter');
   const filterDropdown = document.getElementById('methFilterDropdown');
   if (filterInput && filterDropdown) {
     let fTimer = null;
     filterInput.addEventListener('input', (e) => {
-      const q = e.target.value.trim().toUpperCase();
+      const q = e.target.value.trim();
       clearTimeout(fTimer);
       if (!q) {
         filterDropdown.style.display = 'none';
         loadMethylationRegions();
         return;
       }
-      fTimer = setTimeout(() => {
-        const matches = (methData || []).filter(m => (m.gene_symbol || '').toUpperCase().includes(q));
-        if (matches.length === 0) {
-          filterDropdown.innerHTML = '<div style="padding: 0.5rem 0.75rem; color: #94a3b8; font-size: 0.75rem;">No matching sequenced regions.</div>';
+      if (q.includes(':')) {
+        filterDropdown.style.display = 'none';
+        return;
+      }
+      fTimer = setTimeout(async () => {
+        try {
+          const res = await fetch(`/api/genes/search?q=${encodeURIComponent(q)}&limit=10`);
+          if (!res.ok) return;
+          const data = await res.json();
+          const matches = data.genes || [];
+          if (matches.length === 0) {
+            filterDropdown.innerHTML = '<div style="padding: 0.5rem 0.75rem; color: #64748b; font-size: 0.75rem;">Press Filter/Enter to query directly.</div>';
+            filterDropdown.style.display = 'block';
+            return;
+          }
+          filterDropdown.innerHTML = matches.map(g => `
+            <div class="filter-suggest-item" style="padding: 0.45rem 0.75rem; cursor: pointer; border-bottom: 1px solid #e2e8f0; color: #0f172a;" data-symbol="${g.symbol}"
+                 onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='transparent'">
+              <strong style="color: #0369a1; font-size: 0.8rem;">${g.symbol}</strong>
+              <span style="font-size: 0.72rem; color: #64748b; margin-left: 0.5rem; font-family: monospace;">${g.chrom}:${Number(g.start).toLocaleString()}-${Number(g.end).toLocaleString()}</span>
+            </div>
+          `).join('');
           filterDropdown.style.display = 'block';
-          return;
-        }
-        filterDropdown.innerHTML = matches.map(m => `
-          <div class="filter-suggest-item" style="padding: 0.45rem 0.75rem; cursor: pointer; border-bottom: 1px solid #1e293b;" data-symbol="${m.gene_symbol}">
-            <strong style="color: #38bdf8; font-size: 0.8rem;">${m.gene_symbol}</strong>
-            <span style="font-size: 0.72rem; color: #94a3b8; margin-left: 0.5rem;">${m.percent_modified || m.mean_methylated_pct}% 5mC</span>
-          </div>
-        `).join('');
-        filterDropdown.style.display = 'block';
 
-        filterDropdown.querySelectorAll('.filter-suggest-item').forEach(it => {
-          it.addEventListener('click', () => {
-            filterInput.value = it.getAttribute('data-symbol');
-            filterDropdown.style.display = 'none';
-            loadMethylationRegions();
+          filterDropdown.querySelectorAll('.filter-suggest-item').forEach(it => {
+            it.addEventListener('click', () => {
+              filterInput.value = it.getAttribute('data-symbol');
+              filterDropdown.style.display = 'none';
+              loadMethylationRegions();
+            });
           });
-        });
-      }, 150);
+        } catch (err) {
+          console.warn('Methylation filter search error:', err);
+        }
+      }, 180);
+    });
+
+    filterInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        filterDropdown.style.display = 'none';
+        loadMethylationRegions();
+      }
     });
 
     document.addEventListener('click', (e) => {
@@ -501,16 +550,21 @@ document.addEventListener('DOMContentLoaded', () => {
   setupMethylationGeneAutocomplete();
   switchMethViewMode('table');
 
+  const panelSelect = document.getElementById('methPanelFilter');
+  if (panelSelect) panelSelect.addEventListener('change', loadMethylationRegions);
+
   const applyBtn = document.getElementById('methApplyFilterBtn');
   if (applyBtn) applyBtn.addEventListener('click', loadMethylationRegions);
 
   const resetBtn = document.getElementById('methResetFilterBtn');
   if (resetBtn) {
     resetBtn.addEventListener('click', () => {
+      const pF = document.getElementById('methPanelFilter');
       const gF = document.getElementById('methGeneFilter');
       const tF = document.getElementById('methTargetFilter');
       const mF = document.getElementById('methMinPercentFilter');
       const aF = document.getElementById('methAsmOnlyFilter');
+      if (pF) pF.value = '';
       if (gF) gF.value = '';
       if (tF) tF.value = '';
       if (mF) mF.value = '';

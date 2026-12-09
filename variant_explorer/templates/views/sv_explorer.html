@@ -41,20 +41,20 @@
     </div>
   </div>
 
-  <!-- Interactive Circos Studio Section (Toggled on demand) -->
-  <div id="svCircosSection" class="card" style="display: none; margin-bottom: 1.5rem; background: var(--bg-card); border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); overflow: hidden;">
+  <!-- Interactive Circos Studio Section (Toggled on demand - Light Clinical Theme) -->
+  <div id="svCircosSection" class="card" style="display: none; margin-bottom: 1.5rem; background: #ffffff; border: 1px solid var(--border-color); border-radius: var(--radius-lg); box-shadow: var(--shadow-md); overflow: hidden;">
     <!-- Circos Header & Controls -->
-    <div style="background: linear-gradient(135deg, #0b2545 0%, #133c55 100%); padding: 0.75rem 1.25rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--medical-teal); flex-wrap: wrap; gap: 0.75rem;">
+    <div style="background: #f8fafc; padding: 0.75rem 1.25rem; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap; gap: 0.75rem;">
       <div style="display: flex; align-items: center; gap: 0.65rem;">
         <span class="hospital-badge" style="background: #ef4444;">CIRCOS FUSION VIEWER</span>
-        <h3 style="color: #ffffff; font-size: 1.05rem; font-weight: 700; margin: 0;">Genome-Wide Structural Rearrangements & Translocations</h3>
+        <h3 style="color: #0b2545; font-size: 1.05rem; font-weight: 700; margin: 0;">Genome-Wide Structural Rearrangements &amp; Translocations</h3>
       </div>
 
       <div style="display: flex; align-items: center; gap: 0.6rem;">
-        <span style="font-size: 0.8rem; color: #cbd5e1; font-weight: 600;">Show:</span>
-        <select id="circosTypeFilter" class="filter-control" style="background: #1e293b; color: #ffffff; border-color: #334155; padding: 0.25rem 0.5rem; font-size: 0.8rem;">
+        <span style="font-size: 0.8rem; color: #475569; font-weight: 600;">Show:</span>
+        <select id="circosTypeFilter" class="filter-control" style="background: #ffffff; color: #0f172a; border-color: #cbd5e1; padding: 0.25rem 0.5rem; font-size: 0.8rem;">
           <option value="">All Structural Variants</option>
-          <option value="BND" selected>Translocations & Fusions (BND)</option>
+          <option value="BND" selected>Translocations &amp; Fusions (BND)</option>
           <option value="INV">Inversions (INV)</option>
           <option value="DUP">Duplications (DUP)</option>
           <option value="DEL">Deletions (DEL)</option>
@@ -66,33 +66,33 @@
     </div>
 
     <!-- Main Circos Grid: Left SVG, Right Complex Variant Inspector -->
-    <div style="display: grid; grid-template-columns: 580px 1fr; gap: 1.5rem; padding: 1.25rem; background: #070c18; min-height: 590px; align-items: start;">
+    <div style="display: grid; grid-template-columns: 580px 1fr; gap: 1.5rem; padding: 1.25rem; background: #ffffff; min-height: 590px; align-items: start;">
       
       <!-- Circos SVG Container -->
       <div style="display: flex; flex-direction: column; align-items: center;">
         <div id="circosSvgContainer" style="width: 560px; height: 560px; display: flex; justify-content: center; align-items: center;">
-          <div style="color: #94a3b8; text-align: center;">
+          <div style="color: #64748b; text-align: center;">
             <div class="spinner" style="margin: 0 auto 0.75rem auto;"></div>
             Loading interactive Circos plot...
           </div>
         </div>
 
         <!-- Legend Bar -->
-        <div style="display: flex; gap: 0.85rem; margin-top: 0.5rem; font-size: 0.75rem; color: #94a3b8; flex-wrap: wrap; justify-content: center;">
-          <span><strong style="color: #ef4444;"><i class="fa-solid fa-shuffle"></i> Translocation / Fusion (BND)</strong></span>
-          <span><strong style="color: #a855f7;"><i class="fa-solid fa-arrows-rotate"></i> Inversion (INV)</strong></span>
+        <div style="display: flex; gap: 0.85rem; margin-top: 0.5rem; font-size: 0.75rem; color: #475569; flex-wrap: wrap; justify-content: center;">
+          <span><strong style="color: #dc2626;"><i class="fa-solid fa-shuffle"></i> Translocation / Fusion (BND)</strong></span>
+          <span><strong style="color: #7e22ce;"><i class="fa-solid fa-arrows-rotate"></i> Inversion (INV)</strong></span>
           <span><strong style="color: #0284c7;"><i class="fa-solid fa-plus"></i> Duplication (DUP)</strong></span>
-          <span><strong style="color: #f43f5e;"><i class="fa-solid fa-minus"></i> Deletion (DEL)</strong></span>
+          <span><strong style="color: #e11d48;"><i class="fa-solid fa-minus"></i> Deletion (DEL)</strong></span>
         </div>
       </div>
 
-      <!-- Complex Variant & Fusion Inspector -->
-      <div style="background: #0f172a; border: 1px solid #1e293b; border-radius: 10px; padding: 1.25rem; min-height: 540px; display: flex; flex-direction: column;" id="complexSvInspectorPanel">
+      <!-- Complex Variant & Fusion Inspector (Light) -->
+      <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 1.25rem; min-height: 540px; display: flex; flex-direction: column; color: #0f172a;" id="complexSvInspectorPanel">
         <div style="display: flex; align-items: center; justify-content: center; height: 100%; color: #64748b; text-align: center; padding: 4rem 1rem;">
           <div>
-            <i class="fa-solid fa-shuffle fa-3x" style="color: #334155; margin-bottom: 1rem;"></i>
-            <h4 style="color: #cbd5e1; font-weight: 700; margin-bottom: 0.5rem;">Select a Variant in Circos Plot</h4>
-            <p style="font-size: 0.85rem; max-width: 320px; margin: 0 auto;">
+            <i class="fa-solid fa-shuffle fa-3x" style="color: #94a3b8; margin-bottom: 1rem;"></i>
+            <h4 style="color: #0f172a; font-weight: 700; margin-bottom: 0.5rem;">Select a Variant in Circos Plot</h4>
+            <p style="font-size: 0.85rem; max-width: 320px; margin: 0 auto; color: #475569;">
               Click any colored chord in the circular genome view to inspect fused gene partners, exact breakpoint coordinates, clinical actionability, and long-read support.
             </p>
           </div>

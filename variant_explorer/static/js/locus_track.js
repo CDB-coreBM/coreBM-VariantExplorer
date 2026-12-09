@@ -2,16 +2,15 @@
 // Hospital Clínic de Barcelona - CoreBM Variant Explorer
 
 let igvBrowserInstance = null;
+let igvLoadedCaseId = null;
 let isIgvInitializing = false;
 let igvCachedTracks = {
-  refseq: null,
-  cmrg: null,
-  coverage: null,
-  bam: null,
-  sv: null,
-  snvCmrg: null,
-  snvGiab: null,
-  meth: null
+  genes: [],
+  coverage: [],
+  alignment: [],
+  sv: [],
+  snv: [],
+  methylation: []
 };
 
 const IGV_PRESETS = {
@@ -29,23 +28,75 @@ const IGV_PRESETS = {
   'H19-ASM': { locus: 'chr11:1,975,000-1,985,000', chrom: 'chr11', start: 1975000, end: 1985000, label: 'H19/IGF2 Imprinting ICR1 ASM' }
 };
 
+function clearIgvTrackCache() {
+  igvCachedTracks = {
+    genes: [],
+    coverage: [],
+    alignment: [],
+    sv: [],
+    snv: [],
+    methylation: []
+  };
+}
+
+function classifyIgvTrack(t) {
+  if (t.category && igvCachedTracks[t.category] !== undefined) {
+    return t.category;
+  }
+  const name = (t.name || '').toLowerCase();
+  if (t.type === 'alignment' || t.format === 'bam' || t.format === 'cram') return 'alignment';
+  if (name.includes('methylation') || name.includes('5mc')) return 'methylation';
+  if (name.includes('coverage') || t.format === 'bedgraph') return 'coverage';
+  if (t.format === 'refgene' || name.includes('refseq') || (name.includes('cmrg') && t.format === 'bed')) return 'genes';
+  if (name.includes('structural') || name.includes('copy number') || name.includes('cnv') || name.includes(' sv')) return 'sv';
+  if (name.includes('snv') || name.includes('small variant') || name.includes('tandem repeat') || name.includes('straglr') || name.includes('giab')) return 'snv';
+  if (t.type === 'wig') return 'coverage';
+  return 'snv';
+}
+
+window.resetIgvBrowser = function() {
+  if (igvBrowserInstance && window.igv && typeof window.igv.removeBrowser === 'function') {
+    try {
+      window.igv.removeBrowser(igvBrowserInstance);
+    } catch (e) {
+      console.warn('IGV removeBrowser notice:', e);
+    }
+  }
+  igvBrowserInstance = null;
+  igvLoadedCaseId = null;
+  clearIgvTrackCache();
+  const container = document.getElementById('igvBrowserContainer');
+  if (container) {
+    container.innerHTML = `
+      <div style="text-align: center; color: #94a3b8; padding: 5rem 1rem;">
+        <i class="fa-solid fa-dna" style="font-size: 2rem; margin-bottom: 0.75rem; color: #38bdf8; display: block;"></i>
+        Select the Multi-Track Locus (IGV) tab to load tracks for the active clinical case.
+      </div>
+    `;
+  }
+};
+
 // -------------------------------------------------------------
 // Global Entry Points (Immediately available on window)
 // -------------------------------------------------------------
-window.jumpToLocus = function(chrom, pos) {
+window.jumpToLocusRange = function(chrom, start, end) {
   const c = chrom || 'chr17';
-  const p = Number(pos) || 7668000;
-  const start = Math.max(1, p - 10000);
-  const end = p + 10000;
-  const target = `${c}:${start}-${end}`;
+  const s = Math.max(1, Number(start) || 7668000);
+  let e = Number(end) || (s + 20000);
+  if (e <= s) e = s + 20000;
+  // Add modest visual padding if the range is very narrow
+  const span = e - s;
+  const pad = span < 2000 ? 2000 : Math.min(5000, Math.round(span * 0.15));
+  const viewStart = Math.max(1, s - pad);
+  const viewEnd = e + pad;
+  const target = `${c}:${viewStart}-${viewEnd}`;
 
-  // Update form inputs
   const cInput = document.getElementById('locusChromInput');
   const sInput = document.getElementById('locusStartInput');
   const eInput = document.getElementById('locusEndInput');
   if (cInput) cInput.value = c;
-  if (sInput) sInput.value = start;
-  if (eInput) eInput.value = end;
+  if (sInput) sInput.value = viewStart;
+  if (eInput) eInput.value = viewEnd;
 
   // Switch to locus view tab if not active
   document.querySelectorAll('.sidebar-item').forEach((i) => i.classList.remove('active'));
@@ -56,14 +107,20 @@ window.jumpToLocus = function(chrom, pos) {
   if (locusView) locusView.classList.add('active');
   if (typeof AppState !== 'undefined') AppState.currentView = 'locus-view';
 
-  if (igvBrowserInstance) {
-    igvBrowserInstance.search(target).catch(err => {
+  if (igvBrowserInstance && String(igvLoadedCaseId) === String(AppState.activeCaseId)) {
+    igvBrowserInstance.search(target).then(() => updateStatusIndicator(target)).catch(err => {
       console.warn("IGV search failed, reinitializing:", err);
       initNativeIgv(target);
     });
   } else {
     initNativeIgv(target);
   }
+};
+
+window.jumpToLocus = function(chrom, pos) {
+  const c = chrom || 'chr17';
+  const p = Number(pos) || 7668000;
+  window.jumpToLocusRange(c, Math.max(1, p - 10000), p + 10000);
 };
 
 window.jumpToIgvPreset = function(gene) {
@@ -77,8 +134,8 @@ window.jumpToIgvPreset = function(gene) {
   if (sInput) sInput.value = preset.start;
   if (eInput) eInput.value = preset.end;
 
-  if (igvBrowserInstance) {
-    igvBrowserInstance.search(preset.locus).catch(() => initNativeIgv(preset.locus));
+  if (igvBrowserInstance && String(igvLoadedCaseId) === String(AppState.activeCaseId)) {
+    igvBrowserInstance.search(preset.locus).then(() => updateStatusIndicator(preset.locus)).catch(() => initNativeIgv(preset.locus));
   } else {
     initNativeIgv(preset.locus);
   }
@@ -106,38 +163,6 @@ async function initNativeIgv(targetLocus = null) {
   const container = document.getElementById('igvBrowserContainer');
   if (!container) return;
 
-  const cInput = document.getElementById('locusChromInput');
-  const sInput = document.getElementById('locusStartInput');
-  const eInput = document.getElementById('locusEndInput');
-
-  let chrom = (cInput && cInput.value.trim()) || 'chr17';
-  let start = (sInput && parseInt(sInput.value.trim())) || 7668000;
-  let end = (eInput && parseInt(eInput.value.trim())) || 7688000;
-  if (start >= end) end = start + 20000;
-
-  const locus = targetLocus || `${chrom}:${start}-${end}`;
-
-  // If browser already exists, just search the new locus
-  if (igvBrowserInstance) {
-    try {
-      await igvBrowserInstance.search(locus);
-      updateStatusIndicator(locus);
-      return;
-    } catch (err) {
-      console.warn("IGV navigate failed, recreating browser instance...", err);
-      igvBrowserInstance = null;
-    }
-  }
-
-  isIgvInitializing = true;
-  container.innerHTML = `
-    <div style="text-align: center; color: #94a3b8; padding: 6rem 1rem;">
-      <div class="spinner" style="margin: 0 auto 0.75rem auto;"></div>
-      <div>Loading Broad IGV.js multi-track browser with Phased Long Reads & VCF tracks...</div>
-    </div>
-  `;
-
-  try {
   if (!AppState.activeCaseId) {
     container.innerHTML = `
       <div style="text-align: center; color: #94a3b8; padding: 6rem 1rem;">
@@ -151,66 +176,105 @@ async function initNativeIgv(targetLocus = null) {
     return;
   }
 
-  const caseId = AppState.activeCaseId;
-  const res = await fetch(`/api/igv/config?case_id=${caseId}&locus=${encodeURIComponent(locus)}`);
-  const data = await res.json();
-  const config = data.config || {};
+  const cInput = document.getElementById('locusChromInput');
+  const sInput = document.getElementById('locusStartInput');
+  const eInput = document.getElementById('locusEndInput');
 
-  // Cache track configurations from backend
-  const tracks = config.tracks || [];
-  tracks.forEach(t => {
-    const name = t.name || '';
-    if (t.format === 'bam' || t.type === 'alignment') igvCachedTracks.bam = t;
-    else if (name.includes('Coverage') || t.format === 'bedgraph' || t.type === 'wig') igvCachedTracks.coverage = t;
-    else if (t.format === 'refgene' || name === 'NCBI RefSeq Genes') igvCachedTracks.refseq = t;
-    else if (name.includes('CMRG') && t.format === 'bed') igvCachedTracks.cmrg = t;
-    else if (name.includes('CMRG SNVs')) igvCachedTracks.snvCmrg = t;
-    else if (name.includes('Small Variants') || name.includes('GIAB')) igvCachedTracks.snvGiab = t;
-    else if (name.includes('SV Benchmark') || name.includes('SV')) igvCachedTracks.sv = t;
-    else if (name.includes('Methylation') || name.includes('5mC')) igvCachedTracks.meth = t;
-  });
+  let chrom = (cInput && cInput.value.trim()) || 'chr17';
+  let start = (sInput && parseInt(sInput.value.trim(), 10)) || 7668000;
+  let end = (eInput && parseInt(eInput.value.trim(), 10)) || 7688000;
+  if (start >= end) end = start + 20000;
 
-  // Check toggle states: BAM is NOT loaded by default to prevent overcomputing
-  const bamCb = document.getElementById('trackToggleBam');
-  const genesCb = document.getElementById('trackToggleGenes');
-  const covCb = document.getElementById('trackToggleCoverage');
-  const snvCb = document.getElementById('trackToggleSnv');
-  const svCb = document.getElementById('trackToggleSv');
-  const methCb = document.getElementById('trackToggleMeth');
+  const locus = targetLocus || `${chrom}:${start}-${end}`;
+  const requestedCaseId = AppState.activeCaseId;
 
-  const shouldLoadBam = bamCb ? bamCb.checked : false; // Default: false
-  const shouldLoadGenes = genesCb ? genesCb.checked : true;
-  const shouldLoadCov = covCb ? covCb.checked : true;
-  const shouldLoadSnv = snvCb ? snvCb.checked : true;
-  const shouldLoadSv = svCb ? svCb.checked : true;
-  const shouldLoadMeth = methCb ? methCb.checked : true;
-
-  const initialTracks = [];
-  if (shouldLoadGenes) {
-    if (igvCachedTracks.refseq) initialTracks.push(igvCachedTracks.refseq);
-    if (igvCachedTracks.cmrg) initialTracks.push(igvCachedTracks.cmrg);
+  // Reuse existing browser ONLY if it belongs to the exact same active case
+  if (igvBrowserInstance && String(igvLoadedCaseId) === String(requestedCaseId)) {
+    try {
+      await igvBrowserInstance.search(locus);
+      updateStatusIndicator(locus);
+      return;
+    } catch (err) {
+      console.warn("IGV navigate failed, recreating browser instance...", err);
+      window.resetIgvBrowser();
+    }
+  } else if (igvBrowserInstance) {
+    window.resetIgvBrowser();
   }
-  if (shouldLoadCov && igvCachedTracks.coverage) initialTracks.push(igvCachedTracks.coverage);
-  if (shouldLoadBam && igvCachedTracks.bam) initialTracks.push(igvCachedTracks.bam);
-  if (shouldLoadSv && igvCachedTracks.sv) initialTracks.push(igvCachedTracks.sv);
-  if (shouldLoadSnv) {
-    if (igvCachedTracks.snvCmrg) initialTracks.push(igvCachedTracks.snvCmrg);
-    if (igvCachedTracks.snvGiab) initialTracks.push(igvCachedTracks.snvGiab);
-  }
-  if (shouldLoadMeth && igvCachedTracks.meth) initialTracks.push(igvCachedTracks.meth);
 
-  const activeConfig = Object.assign({}, config, { tracks: initialTracks });
+  isIgvInitializing = true;
+  container.innerHTML = `
+    <div style="text-align: center; color: #94a3b8; padding: 6rem 1rem;">
+      <div class="spinner" style="margin: 0 auto 0.75rem auto;"></div>
+      <div>Loading Broad IGV.js multi-track browser with Phased Long Reads, SVs &amp; 5mC Methylation tracks...</div>
+    </div>
+  `;
 
-    // Override container and ensure native configuration
+  try {
+    const res = await fetch(`/api/igv/config?case_id=${requestedCaseId}&locus=${encodeURIComponent(locus)}`);
+    if (!res.ok) throw new Error(`HTTP ${res.status}: Failed to load IGV configuration`);
+    const data = await res.json();
+    if (String(AppState.activeCaseId) !== String(requestedCaseId)) return;
+
+    const config = data.config || {};
+    clearIgvTrackCache();
+
+    // Categorize all backend-provided tracks reliably by category
+    const tracks = config.tracks || [];
+    tracks.forEach(t => {
+      const cat = classifyIgvTrack(t);
+      if (igvCachedTracks[cat]) {
+        igvCachedTracks[cat].push(t);
+      }
+    });
+
+    // Update Active Streaming Tracks banner dynamically
+    const summaryEl = document.getElementById('igvActiveTracksSummary');
+    if (summaryEl) {
+      const labels = tracks.map(t => t.name).filter(Boolean);
+      summaryEl.textContent = labels.length > 0
+        ? labels.join(' | ')
+        : 'Reference Genome only (no streaming files registered for this case)';
+    }
+
+    // Check toggle states: Alignment (BAM/CRAM) is NOT loaded by default to prevent overcomputing
+    const bamCb = document.getElementById('trackToggleBam');
+    const genesCb = document.getElementById('trackToggleGenes');
+    const covCb = document.getElementById('trackToggleCoverage');
+    const snvCb = document.getElementById('trackToggleSnv');
+    const svCb = document.getElementById('trackToggleSv');
+    const methCb = document.getElementById('trackToggleMeth');
+
+    const shouldLoadBam = bamCb ? bamCb.checked : false;
+    const shouldLoadGenes = genesCb ? genesCb.checked : true;
+    const shouldLoadCov = covCb ? covCb.checked : true;
+    const shouldLoadSnv = snvCb ? snvCb.checked : true;
+    const shouldLoadSv = svCb ? svCb.checked : true;
+    const shouldLoadMeth = methCb ? methCb.checked : true;
+
+    const initialTracks = [];
+    if (shouldLoadGenes) initialTracks.push(...igvCachedTracks.genes);
+    if (shouldLoadCov) initialTracks.push(...igvCachedTracks.coverage);
+    if (shouldLoadBam) initialTracks.push(...igvCachedTracks.alignment);
+    if (shouldLoadSv) initialTracks.push(...igvCachedTracks.sv);
+    if (shouldLoadSnv) initialTracks.push(...igvCachedTracks.snv);
+    if (shouldLoadMeth) initialTracks.push(...igvCachedTracks.methylation);
+
+    const activeConfig = Object.assign({}, config, { tracks: initialTracks });
     container.innerHTML = '';
-    
+
     if (window.igv && typeof window.igv.createBrowser === 'function') {
       try {
-        const igvPromise = window.igv.createBrowser(container, activeConfig);
-        const timeoutPromise = new Promise(function(_, reject) {
-          setTimeout(function() { reject(new Error("Reference loading timeout")); }, 3500);
-        });
-        igvBrowserInstance = await Promise.race([igvPromise, timeoutPromise]);
+        if (config.local_reference) {
+          // Local reference FASTA streams directly without S3 dependency
+          igvBrowserInstance = await window.igv.createBrowser(container, activeConfig);
+        } else {
+          const igvPromise = window.igv.createBrowser(container, activeConfig);
+          const timeoutPromise = new Promise(function(_, reject) {
+            setTimeout(function() { reject(new Error("Reference loading timeout")); }, 6000);
+          });
+          igvBrowserInstance = await Promise.race([igvPromise, timeoutPromise]);
+        }
       } catch (refErr) {
         console.warn("Standard reference loading failed/timed out, falling back to local offline chromsizes:", refErr);
         container.innerHTML = '';
@@ -226,12 +290,24 @@ async function initNativeIgv(targetLocus = null) {
         });
         igvBrowserInstance = await window.igv.createBrowser(container, fallbackConfig);
       }
+
+      igvLoadedCaseId = requestedCaseId;
       updateStatusIndicator(locus);
 
-      // Listen for feature clicks to display in inspector panel
       if (igvBrowserInstance && typeof igvBrowserInstance.on === 'function') {
         igvBrowserInstance.on('trackclick', function(track, popoverData) {
           renderFeatureInspector(track, popoverData);
+        });
+        igvBrowserInstance.on('locuschange', function(referenceFrameList) {
+          if (referenceFrameList && referenceFrameList.length > 0) {
+            const rf = referenceFrameList[0];
+            if (rf.chr && cInput) cInput.value = rf.chr;
+            if (rf.start !== undefined && sInput) sInput.value = Math.max(1, Math.round(rf.start));
+            if (rf.end !== undefined && eInput) eInput.value = Math.round(rf.end);
+            if (rf.chr && rf.start !== undefined && rf.end !== undefined) {
+              updateStatusIndicator(`${rf.chr}:${Math.max(1, Math.round(rf.start)).toLocaleString()}-${Math.round(rf.end).toLocaleString()}`);
+            }
+          }
         });
       }
     } else {
@@ -280,15 +356,15 @@ function renderFeatureInspector(track, popoverData) {
 
   const trackName = track ? (track.name || track.id || 'Genomic Feature') : 'Genomic Feature';
   let rowsHtml = popoverData.map(item => `
-    <div style="display: flex; gap: 0.5rem; font-size: 0.8rem; padding: 0.2rem 0; border-bottom: 1px solid rgba(255,255,255,0.05);">
-      <span style="color: #94a3b8; min-width: 120px; font-weight: 600;">${item.name || ''}:</span>
-      <span style="color: #ffffff; font-family: monospace;">${item.value !== undefined ? item.value : (item.html || '')}</span>
+    <div style="display: flex; gap: 0.5rem; font-size: 0.8rem; padding: 0.25rem 0; border-bottom: 1px solid #e2e8f0;">
+      <span style="color: #475569; min-width: 120px; font-weight: 600;">${item.name || ''}:</span>
+      <span style="color: #0f172a; font-family: monospace;">${item.value !== undefined ? item.value : (item.html || '')}</span>
     </div>
   `).join('');
 
   panel.innerHTML = `
-    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; border-bottom: 1px solid #334155; padding-bottom: 0.35rem;">
-      <span style="font-size: 0.85rem; font-weight: 700; color: #38bdf8;">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.5rem; border-bottom: 1px solid #cbd5e1; padding-bottom: 0.35rem;">
+      <span style="font-size: 0.85rem; font-weight: 700; color: #0369a1;">
         <i class="fa-solid fa-crosshairs"></i> Selected Feature: ${trackName}
       </span>
       <button class="btn btn-secondary" style="padding: 0.1rem 0.4rem; font-size: 0.7rem;" onclick="document.getElementById('igvVariantInspector').style.display='none'">
@@ -339,11 +415,11 @@ function setupLocusGeneSearch() {
 
         dropdown.innerHTML = genes.map(g => `
           <div class="locus-gene-suggestion" data-chrom="${g.chrom}" data-start="${g.start}" data-end="${g.end}" data-symbol="${g.symbol}"
-               style="padding: 0.5rem 0.8rem; border-bottom: 1px solid #1e293b; cursor: pointer; display: flex; justify-content: space-between; align-items: center;"
-               onmouseover="this.style.background='#1e293b'" onmouseout="this.style.background='transparent'">
+               style="padding: 0.5rem 0.8rem; border-bottom: 1px solid #e2e8f0; cursor: pointer; display: flex; justify-content: space-between; align-items: center; color: #0f172a;"
+               onmouseover="this.style.background='#f1f5f9'" onmouseout="this.style.background='transparent'">
             <div>
-              <strong style="color: #38bdf8; font-size: 0.82rem;">${g.symbol}</strong>
-              <span style="font-size: 0.72rem; color: #94a3b8; margin-left: 0.4rem;">${g.description || ''}</span>
+              <strong style="color: #0369a1; font-size: 0.82rem;">${g.symbol}</strong>
+              <span style="font-size: 0.72rem; color: #64748b; margin-left: 0.4rem;">${g.description || ''}</span>
             </div>
             <span style="font-family: monospace; font-size: 0.72rem; color: #64748b;">${g.chrom}:${Number(g.start).toLocaleString()}-${Number(g.end).toLocaleString()}</span>
           </div>
@@ -352,33 +428,16 @@ function setupLocusGeneSearch() {
         dropdown.querySelectorAll('.locus-gene-suggestion').forEach(item => {
           item.addEventListener('click', () => {
             const chrom = item.getAttribute('data-chrom');
-            const start = parseInt(item.getAttribute('data-start'));
-            const end = parseInt(item.getAttribute('data-end'));
+            const start = parseInt(item.getAttribute('data-start'), 10);
+            const end = parseInt(item.getAttribute('data-end'), 10);
             const symbol = item.getAttribute('data-symbol');
 
             input.value = symbol;
             dropdown.style.display = 'none';
-
-            // Add 5kb boundary padding around gene
-            const padStart = Math.max(1, start - 5000);
-            const padEnd = end + 5000;
-
-            const cInput = document.getElementById('locusChromInput');
-            const sInput = document.getElementById('locusStartInput');
-            const eInput = document.getElementById('locusEndInput');
-            if (cInput) cInput.value = chrom;
-            if (sInput) sInput.value = padStart;
-            if (eInput) eInput.value = padEnd;
-
-            const target = `${chrom}:${padStart}-${padEnd}`;
-            if (igvBrowserInstance) {
-              igvBrowserInstance.search(target).catch(() => initNativeIgv(target));
-            } else {
-              initNativeIgv(target);
-            }
+            window.jumpToLocusRange(chrom, start, end);
 
             if (typeof showToast === 'function') {
-              showToast(`Navigated to ${symbol} (${chrom}:${padStart.toLocaleString()}-${padEnd.toLocaleString()})`, 'info');
+              showToast(`Navigated to ${symbol} (${chrom}:${start.toLocaleString()}-${end.toLocaleString()})`, 'info');
             }
           });
         });
@@ -390,7 +449,6 @@ function setupLocusGeneSearch() {
     }, 200);
   });
 
-  // Close dropdown on outside click
   document.addEventListener('click', (e) => {
     if (!input.contains(e.target) && !dropdown.contains(e.target)) {
       dropdown.style.display = 'none';
@@ -398,11 +456,41 @@ function setupLocusGeneSearch() {
   });
 }
 
+async function toggleIgvTrackCategory(category, isChecked, labelForToast = null) {
+  if (!igvBrowserInstance) return;
+  const list = igvCachedTracks[category] || [];
+  if (list.length === 0) {
+    if (isChecked && labelForToast && typeof showToast === 'function') {
+      showToast(`No ${labelForToast} track registered for this case`, 'warning');
+    }
+    return;
+  }
+  if (isChecked) {
+    if (labelForToast && typeof showToast === 'function') {
+      showToast(`Loading ${labelForToast}...`, 'info');
+    }
+    for (const trackCfg of list) {
+      try {
+        await igvBrowserInstance.loadTrack(trackCfg);
+      } catch (e) {
+        console.warn(`Error loading track ${trackCfg.name}:`, e);
+      }
+    }
+  } else {
+    for (const trackCfg of list) {
+      try {
+        igvBrowserInstance.removeTrackByName(trackCfg.name);
+      } catch (e) {
+        console.warn(`Error removing track ${trackCfg.name}:`, e);
+      }
+    }
+  }
+}
+
 // -------------------------------------------------------------
 // Toolbar Pan, Zoom & Track Toggle Handlers
 // -------------------------------------------------------------
 function setupLocusControls() {
-  // Jump Button
   const renderBtn = document.getElementById('locusRenderBtn');
   if (renderBtn) {
     renderBtn.addEventListener('click', () => {
@@ -410,12 +498,12 @@ function setupLocusControls() {
       const sEl = document.getElementById('locusStartInput');
       const eEl = document.getElementById('locusEndInput');
       const c = (cEl && cEl.value.trim()) || 'chr17';
-      const s = (sEl && parseInt(sEl.value.trim())) || 7668000;
-      let e = (eEl && parseInt(eEl.value.trim())) || 7688000;
+      const s = (sEl && parseInt(sEl.value.trim(), 10)) || 7668000;
+      let e = (eEl && parseInt(eEl.value.trim(), 10)) || 7688000;
       if (s >= e) e = s + 20000;
       const target = `${c}:${s}-${e}`;
 
-      if (igvBrowserInstance) {
+      if (igvBrowserInstance && String(igvLoadedCaseId) === String(AppState.activeCaseId)) {
         igvBrowserInstance.search(target).catch(() => initNativeIgv(target));
       } else {
         initNativeIgv(target);
@@ -423,7 +511,6 @@ function setupLocusControls() {
     });
   }
 
-  // Pan Left (25%)
   const panLeftBtn = document.getElementById('locusPanLeftBtn');
   if (panLeftBtn) {
     panLeftBtn.addEventListener('click', () => {
@@ -432,10 +519,9 @@ function setupLocusControls() {
       const sInput = document.getElementById('locusStartInput');
       const eInput = document.getElementById('locusEndInput');
       const chrom = cInput ? cInput.value.trim() : 'chr17';
-      const start = sInput ? parseInt(sInput.value.trim()) : 7668000;
-      const end = eInput ? parseInt(eInput.value.trim()) : 7688000;
-      const span = end - start;
-      const shift = Math.round(span * 0.25);
+      const start = sInput ? parseInt(sInput.value.trim(), 10) : 7668000;
+      const end = eInput ? parseInt(eInput.value.trim(), 10) : 7688000;
+      const shift = Math.round((end - start) * 0.25);
       const newStart = Math.max(1, start - shift);
       const newEnd = end - shift;
 
@@ -445,7 +531,6 @@ function setupLocusControls() {
     });
   }
 
-  // Pan Right (25%)
   const panRightBtn = document.getElementById('locusPanRightBtn');
   if (panRightBtn) {
     panRightBtn.addEventListener('click', () => {
@@ -454,10 +539,9 @@ function setupLocusControls() {
       const sInput = document.getElementById('locusStartInput');
       const eInput = document.getElementById('locusEndInput');
       const chrom = cInput ? cInput.value.trim() : 'chr17';
-      const start = sInput ? parseInt(sInput.value.trim()) : 7668000;
-      const end = eInput ? parseInt(eInput.value.trim()) : 7688000;
-      const span = end - start;
-      const shift = Math.round(span * 0.25);
+      const start = sInput ? parseInt(sInput.value.trim(), 10) : 7668000;
+      const end = eInput ? parseInt(eInput.value.trim(), 10) : 7688000;
+      const shift = Math.round((end - start) * 0.25);
       const newStart = start + shift;
       const newEnd = end + shift;
 
@@ -467,7 +551,6 @@ function setupLocusControls() {
     });
   }
 
-  // Zoom In (+50%)
   const zoomInBtn = document.getElementById('locusZoomInBtn');
   if (zoomInBtn) {
     zoomInBtn.addEventListener('click', () => {
@@ -477,7 +560,6 @@ function setupLocusControls() {
     });
   }
 
-  // Zoom Out (-50%)
   const zoomOutBtn = document.getElementById('locusZoomOutBtn');
   if (zoomOutBtn) {
     zoomOutBtn.addEventListener('click', () => {
@@ -487,7 +569,6 @@ function setupLocusControls() {
     });
   }
 
-  // Reset View
   const resetBtn = document.getElementById('locusResetViewBtn');
   if (resetBtn) {
     resetBtn.addEventListener('click', () => {
@@ -495,11 +576,10 @@ function setupLocusControls() {
     });
   }
 
-  // Reload Tracks
   const reloadBtn = document.getElementById('locusReloadIgvBtn');
   if (reloadBtn) {
     reloadBtn.addEventListener('click', () => {
-      igvBrowserInstance = null;
+      window.resetIgvBrowser();
       initNativeIgv();
       if (typeof showToast === 'function') {
         showToast('Reloading native IGV.js tracks', 'info');
@@ -507,111 +587,42 @@ function setupLocusControls() {
     });
   }
 
-  // Track Checkbox Toggles - dynamically controls what appears in IGV viewer
-  // 1. Phased BAM Toggle (On Demand - Prevents overcomputing)
+  // Track Checkbox Toggles (category-based, supports multi-track EPI2ME bundles)
   const bamCb = document.getElementById('trackToggleBam');
   if (bamCb) {
-    bamCb.addEventListener('change', async () => {
-      if (!igvBrowserInstance) return;
-      if (bamCb.checked) {
-        if (!igvCachedTracks.bam) {
-          if (typeof showToast === 'function') showToast('BAM track config not found', 'warning');
-          return;
-        }
-        if (typeof showToast === 'function') showToast('Loading phased ONT read alignments (HP1/HP2)...', 'info');
-        try {
-          await igvBrowserInstance.loadTrack(igvCachedTracks.bam);
-          if (typeof showToast === 'function') showToast('Phased BAM track loaded', 'success');
-        } catch (e) {
-          console.warn('Error loading BAM track:', e);
-        }
-      } else {
-        if (igvCachedTracks.bam) {
-          igvBrowserInstance.removeTrackByName(igvCachedTracks.bam.name);
-          if (typeof showToast === 'function') showToast('Phased BAM track unloaded', 'info');
-        }
-      }
-    });
+    bamCb.addEventListener('change', () => toggleIgvTrackCategory('alignment', bamCb.checked, 'Phased ONT alignments (CRAM/BAM)'));
   }
 
-  // 2. RefSeq Genes Toggle
   const genesCb = document.getElementById('trackToggleGenes');
   if (genesCb) {
-    genesCb.addEventListener('change', async () => {
-      if (!igvBrowserInstance) return;
-      if (genesCb.checked) {
-        if (igvCachedTracks.refseq) await igvBrowserInstance.loadTrack(igvCachedTracks.refseq);
-        if (igvCachedTracks.cmrg) await igvBrowserInstance.loadTrack(igvCachedTracks.cmrg);
-      } else {
-        if (igvCachedTracks.refseq) igvBrowserInstance.removeTrackByName(igvCachedTracks.refseq.name);
-        if (igvCachedTracks.cmrg) igvBrowserInstance.removeTrackByName(igvCachedTracks.cmrg.name);
-      }
-    });
+    genesCb.addEventListener('change', () => toggleIgvTrackCategory('genes', genesCb.checked, 'Gene annotations'));
   }
 
-  // 3. ONT Depth Coverage Toggle
   const covCb = document.getElementById('trackToggleCoverage');
   if (covCb) {
-    covCb.addEventListener('change', async () => {
-      if (!igvBrowserInstance || !igvCachedTracks.coverage) return;
-      if (covCb.checked) {
-        await igvBrowserInstance.loadTrack(igvCachedTracks.coverage);
-      } else {
-        igvBrowserInstance.removeTrackByName(igvCachedTracks.coverage.name);
-      }
-    });
+    covCb.addEventListener('change', () => toggleIgvTrackCategory('coverage', covCb.checked, 'ONT Depth Coverage'));
   }
 
-  // 4. Small Variants (SNVs) Toggle
   const snvCb = document.getElementById('trackToggleSnv');
   if (snvCb) {
-    snvCb.addEventListener('change', async () => {
-      if (!igvBrowserInstance) return;
-      if (snvCb.checked) {
-        if (igvCachedTracks.snvCmrg) await igvBrowserInstance.loadTrack(igvCachedTracks.snvCmrg);
-        if (igvCachedTracks.snvGiab) await igvBrowserInstance.loadTrack(igvCachedTracks.snvGiab);
-      } else {
-        if (igvCachedTracks.snvCmrg) igvBrowserInstance.removeTrackByName(igvCachedTracks.snvCmrg.name);
-        if (igvCachedTracks.snvGiab) igvBrowserInstance.removeTrackByName(igvCachedTracks.snvGiab.name);
-      }
-    });
+    snvCb.addEventListener('change', () => toggleIgvTrackCategory('snv', snvCb.checked, 'Small Variants & STR tracks'));
   }
 
-  // 5. Structural Variants (SVs) Toggle
   const svCb = document.getElementById('trackToggleSv');
   if (svCb) {
-    svCb.addEventListener('change', async () => {
-      if (!igvBrowserInstance || !igvCachedTracks.sv) return;
-      if (svCb.checked) {
-        await igvBrowserInstance.loadTrack(igvCachedTracks.sv);
-      } else {
-        igvBrowserInstance.removeTrackByName(igvCachedTracks.sv.name);
-      }
-    });
+    svCb.addEventListener('change', () => toggleIgvTrackCategory('sv', svCb.checked, 'Structural & Copy Number Variants'));
   }
 
-  // 6. DNA Methylation (5mC) Toggle
   const methCb = document.getElementById('trackToggleMeth');
   if (methCb) {
-    methCb.addEventListener('change', async () => {
-      if (!igvBrowserInstance || !igvCachedTracks.meth) return;
-      if (methCb.checked) {
-        await igvBrowserInstance.loadTrack(igvCachedTracks.meth);
-      } else {
-        igvBrowserInstance.removeTrackByName(igvCachedTracks.meth.name);
-      }
-    });
+    methCb.addEventListener('change', () => toggleIgvTrackCategory('methylation', methCb.checked, 'DNA Methylation (5mC) tracks'));
   }
 }
 
-// -------------------------------------------------------------
-// DOM Ready Lifecycle Initialization
-// -------------------------------------------------------------
 document.addEventListener('DOMContentLoaded', () => {
   setupLocusGeneSearch();
   setupLocusControls();
 
-  // If initial active section is locus-view, initialize IGV
   const locusSection = document.getElementById('locus-view');
   if (locusSection && locusSection.classList.contains('active')) {
     initNativeIgv();

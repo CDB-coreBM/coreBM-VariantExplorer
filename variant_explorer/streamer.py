@@ -67,20 +67,10 @@ def stream_genomic_file(file_path: str, mimetype: Optional[str] = None) -> Respo
     # Automatically deduce mimetype if not provided
     if not mimetype:
         ext = file_path.lower()
-        if ext.endswith(".bam"):
+        if ext.endswith((".bam", ".bai", ".csi", ".cram", ".crai", ".tbi", ".bw", ".bigwig", ".vcf.gz", ".bed.gz", ".bedmethyl.gz", ".bedgraph.gz")):
             mimetype = "application/octet-stream"
-        elif ext.endswith(".bai"):
-            mimetype = "application/octet-stream"
-        elif ext.endswith(".cram") or ext.endswith(".crai"):
-            mimetype = "application/octet-stream"
-        elif ext.endswith(".vcf.gz") or ext.endswith(".vcf"):
+        elif ext.endswith((".vcf", ".bed", ".bedmethyl", ".bedgraph", ".txt", ".tab", ".tsv", ".fa", ".fna", ".fasta", ".fai")):
             mimetype = "text/plain"
-        elif ext.endswith(".tbi"):
-            mimetype = "application/octet-stream"
-        elif ext.endswith(".bed.gz") or ext.endswith(".bed"):
-            mimetype = "text/plain"
-        elif ext.endswith(".bw") or ext.endswith(".bigwig"):
-            mimetype = "application/octet-stream"
         elif ext.endswith(".json"):
             mimetype = "application/json"
         else:

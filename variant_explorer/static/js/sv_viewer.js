@@ -4,6 +4,53 @@ let svTotal = 0;
 let allCaseSVs = [];
 
 let circosLoadedCaseId = null;
+let circosLoadedType = null;
+let circosTotalCaseSvs = 0;
+
+window.resetCircosCache = function() {
+  circosLoadedCaseId = null;
+  circosLoadedType = null;
+  circosTotalCaseSvs = 0;
+  allCaseSVs = [];
+  if (typeof selectedCircosSV !== 'undefined') {
+    selectedCircosSV = null;
+  }
+};
+
+async function fetchCircosForCase(requestedCaseId, svType = '') {
+  if (!requestedCaseId) return;
+  const circosContainer = document.getElementById('circosSvgContainer');
+  try {
+    const cParams = new URLSearchParams({ case_id: requestedCaseId, limit: 300 });
+    if (svType) cParams.append('sv_type', svType);
+    const circosRes = await fetch(`/api/variants/sv/circos?${cParams.toString()}`);
+    if (String(AppState.activeCaseId) !== String(requestedCaseId)) return;
+    if (circosRes.ok) {
+      const circosJson = await circosRes.json();
+      allCaseSVs = circosJson.structural_variants || [];
+      circosTotalCaseSvs = circosJson.total_sv_count || allCaseSVs.length;
+      circosLoadedCaseId = requestedCaseId;
+      circosLoadedType = svType;
+
+      // If default BND filter returned 0 chords on a case that has other SVs, switch to All
+      if (allCaseSVs.length === 0 && svType === 'BND' && circosTotalCaseSvs > 0) {
+        const typeFilterEl = document.getElementById('circosTypeFilter');
+        if (typeFilterEl) typeFilterEl.value = '';
+        return fetchCircosForCase(requestedCaseId, '');
+      }
+
+      if (typeof renderCircosPlot === 'function') {
+        renderCircosPlot(allCaseSVs, circosTotalCaseSvs);
+      }
+    }
+  } catch (circosErr) {
+    console.warn('Circos plot rendering notice:', circosErr);
+    if (circosContainer && (!allCaseSVs || allCaseSVs.length === 0)) {
+      circosContainer.innerHTML = '<div style="color: #94a3b8; text-align: center; padding: 2rem;"><i class="fa-solid fa-circle-exclamation fa-2x" style="color:#f59e0b; margin-bottom: 0.5rem;"></i><br>Circos plot standing by for complex rearrangements.</div>';
+    }
+  }
+}
+window.fetchCircosForCase = fetchCircosForCase;
 
 async function loadSvVariants(resetPage = false) {
   if (!AppState.activeCaseId) {
@@ -70,26 +117,13 @@ async function loadSvVariants(resetPage = false) {
     }
   }
 
-  // 2. Fetch full cohort SVs for interactive Circos plot only if case changed or not yet loaded
-  if (circosLoadedCaseId !== requestedCaseId) {
-    try {
-      const circosRes = await fetch(`/api/variants/sv/circos?case_id=${requestedCaseId}`);
-      if (AppState.activeCaseId !== requestedCaseId) return;
-      if (circosRes.ok) {
-        const circosJson = await circosRes.json();
-        allCaseSVs = circosJson.structural_variants || [];
-        circosLoadedCaseId = requestedCaseId;
-        if (typeof renderCircosPlot === 'function') {
-          renderCircosPlot(allCaseSVs);
-        }
-      }
-    } catch (circosErr) {
-      console.warn('Circos plot rendering notice:', circosErr);
-      const circosContainer = document.getElementById('circosSvgContainer');
-      if (circosContainer && (!allCaseSVs || allCaseSVs.length === 0)) {
-        circosContainer.innerHTML = '<div style="color: #94a3b8; text-align: center; padding: 2rem;"><i class="fa-solid fa-circle-exclamation fa-2x" style="color:#f59e0b; margin-bottom: 0.5rem;"></i><br>Circos plot standing by for complex rearrangements.</div>';
-      }
-    }
+  // 2. Fetch prioritized cohort SVs for interactive Circos plot only if case changed or Circos is visible
+  const circosSec = document.getElementById('svCircosSection');
+  const isCircosVisible = circosSec && circosSec.style.display !== 'none';
+  if (isCircosVisible && String(circosLoadedCaseId) !== String(requestedCaseId)) {
+    const typeFilterEl = document.getElementById('circosTypeFilter');
+    const currentType = (typeFilterEl && typeFilterEl.value) || '';
+    await fetchCircosForCase(requestedCaseId, currentType);
   }
 }
 
@@ -104,6 +138,11 @@ function switchSvViewMode(mode) {
     if (tableSec) tableSec.style.display = 'none';
     if (circosBtn) { circosBtn.className = 'btn btn-primary'; }
     if (tableBtn) { tableBtn.className = 'btn btn-secondary'; }
+    if (AppState.activeCaseId && String(circosLoadedCaseId) !== String(AppState.activeCaseId)) {
+      const typeFilterEl = document.getElementById('circosTypeFilter');
+      const currentType = (typeFilterEl && typeFilterEl.value) || '';
+      fetchCircosForCase(AppState.activeCaseId, currentType);
+    }
   } else {
     if (circosSec) circosSec.style.display = 'none';
     if (tableSec) tableSec.style.display = 'block';
@@ -111,6 +150,30 @@ function switchSvViewMode(mode) {
     if (tableBtn) { tableBtn.className = 'btn btn-primary'; }
   }
 }
+
+function formatSvGenesCell(geneDisplay, svId) {
+  if (!geneDisplay || geneDisplay === '-') return '<strong>-</strong>';
+  const genes = String(geneDisplay).split(',').map(g => g.trim()).filter(Boolean);
+  if (genes.length <= 5) {
+    return `<div class="sv-genes-cell"><strong>${genes.join(', ')}</strong></div>`;
+  }
+  const preview = genes.slice(0, 5).join(', ');
+  const remaining = genes.length - 5;
+  const fullEscaped = genes.join(', ').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  return `
+    <div class="sv-genes-cell" title="${fullEscaped}">
+      <strong>${preview}</strong>
+      <span class="sv-genes-more" onclick="event.stopPropagation(); toggleSvGeneList('${svId}')" title="${fullEscaped}">... (+${remaining})</span>
+      <div id="sv-genes-full-${svId}" class="sv-genes-expanded" style="display: none;" onclick="event.stopPropagation();">${genes.join(', ')}</div>
+    </div>
+  `;
+}
+
+window.toggleSvGeneList = function(svId) {
+  const el = document.getElementById(`sv-genes-full-${svId}`);
+  if (!el) return;
+  el.style.display = el.style.display === 'none' ? 'block' : 'none';
+};
 
 function renderSvTable(svs) {
   const tbody = document.getElementById('svTableBody');
@@ -127,6 +190,7 @@ function renderSvTable(svs) {
     const trBadge = isTr ? '<span class="badge badge-likely-path">Repeat TR</span>' : '<span style="color: #94a3b8;">No</span>';
     const vafStr = sv.vaf ? (sv.vaf * 100).toFixed(1) + '%' : '-';
     const geneDisplay = sv.genes_affected || sv.genes_overlapped || '-';
+    const geneCellHtml = formatSvGenesCell(geneDisplay, sv.id);
     const endChr = sv.chr2 || sv.end_chrom || sv.chrom;
     const startNum = sv.start !== undefined && sv.start !== null ? Number(sv.start) : 0;
     const endPos = sv.pos2 !== undefined && sv.pos2 !== null ? sv.pos2 : (sv.end !== undefined && sv.end !== null ? sv.end : startNum);
@@ -136,7 +200,7 @@ function renderSvTable(svs) {
     return `
       <tr onclick="inspectSvDetail('${sv.id}')">
         <td>${badgeType}</td>
-        <td><strong>${geneDisplay}</strong></td>
+        <td>${geneCellHtml}</td>
         <td><span style="font-family: monospace; font-size: 0.8rem;">${sv.chrom}:${startNum.toLocaleString()}</span></td>
         <td><span style="font-family: monospace; font-size: 0.8rem;">${endChr}:${endNum.toLocaleString()}</span></td>
         <td><strong>${sizeStr}</strong></td>
@@ -147,6 +211,9 @@ function renderSvTable(svs) {
         <td>
           <button class="btn btn-secondary" style="padding: 0.2rem 0.45rem; font-size: 0.75rem;" onclick="event.stopPropagation(); inspectSvDetail('${sv.id}')" title="Inspect Breakpoint Detail">
             <i class="fa-solid fa-magnifying-glass-chart"></i>
+          </button>
+          <button class="btn btn-secondary" style="padding: 0.2rem 0.45rem; font-size: 0.75rem;" onclick="event.stopPropagation(); if (typeof jumpToLocusRange === 'function') jumpToLocusRange('${sv.chrom}', ${startNum}, ${endNum});" title="Inspect Breakpoint in IGV">
+            <i class="fa-solid fa-magnifying-glass-location"></i> IGV
           </button>
           <button class="btn btn-teal" style="padding: 0.2rem 0.45rem; font-size: 0.75rem;" onclick="event.stopPropagation(); highlightInCircos('${sv.id}')" title="View in Circos Plot">
             <i class="fa-solid fa-circle-notch"></i>
@@ -260,7 +327,8 @@ function inspectSvDetail(svId) {
   const sizeStr = sv.sv_len ? formatBp(Math.abs(sv.sv_len)) : 'Complex Breakend';
   const geneDisplay = sv.genes_affected || sv.genes_overlapped || 'Intergenic';
   const endChr = sv.chr2 || sv.end_chrom || sv.chrom;
-  const endPos = sv.pos2 || sv.end;
+  const startNum = Number(sv.start || 0);
+  const endPos = Number(sv.pos2 !== undefined && sv.pos2 !== null ? sv.pos2 : (sv.end !== undefined && sv.end !== null ? sv.end : startNum));
   const depthVal = sv.total_depth || sv.depth || 0;
   const impactVal = sv.clinical_impact || sv.impact || 'Exon disruption / copy number alteration';
 
@@ -283,7 +351,7 @@ function inspectSvDetail(svId) {
       <h4 class="drawer-section-title">Breakpoints & Coordinates (GRCh38)</h4>
       <div class="drawer-kv-grid">
         <span class="drawer-kv-label">Breakpoint 1 (Start):</span>
-        <span class="drawer-kv-value" style="font-family: monospace;">${sv.chrom}:${sv.start.toLocaleString()}</span>
+        <span class="drawer-kv-value" style="font-family: monospace;">${sv.chrom}:${startNum.toLocaleString()}</span>
         <span class="drawer-kv-label">Breakpoint 2 (End):</span>
         <span class="drawer-kv-value" style="font-family: monospace;">${endChr}:${endPos.toLocaleString()}</span>
         <span class="drawer-kv-label">Tandem Repeat (TR):</span>
@@ -314,7 +382,7 @@ function inspectSvDetail(svId) {
 
   openDetailDrawer(
     `${sv.sv_type} in ${geneDisplay}`,
-    `${sv.chrom}:${sv.start.toLocaleString()}-${endPos.toLocaleString()} (${sizeStr})`,
+    `${sv.chrom}:${startNum.toLocaleString()}-${endPos.toLocaleString()} (${sizeStr})`,
     html,
     sv
   );

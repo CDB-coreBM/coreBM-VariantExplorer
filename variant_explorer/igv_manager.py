@@ -234,13 +234,26 @@ def calculate_dynamic_coverage(
         close_at_end = True
 
     from .models import get_sample_file_by_type
-    bam_record = get_sample_file_by_type(case_id, "bam", db_conn=db_conn)
-    if not bam_record or not bam_record.get("file_path"):
+    align_record = get_sample_file_by_type(case_id, "bam", db_conn=db_conn)
+    is_cram = False
+    if not align_record or not align_record.get("file_path"):
+        align_record = get_sample_file_by_type(case_id, "cram", db_conn=db_conn)
+        is_cram = True
+
+    if not align_record or not align_record.get("file_path"):
         if close_at_end:
             db_conn.close()
         return []
 
-    bam_path = bam_record["file_path"]
+    ref_record = get_sample_file_by_type(case_id, "reference_fasta", db_conn=db_conn) if is_cram else None
+    ref_path = ref_record.get("file_path") if ref_record else None
+    if ref_path and not os.path.isabs(ref_path):
+        safe_base = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+        ref_path = os.path.join(safe_base, ref_path)
+    if ref_path and not os.path.isfile(ref_path):
+        ref_path = None
+
+    bam_path = align_record["file_path"]
     if not os.path.isabs(bam_path):
         safe_base = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
         bam_path = os.path.join(safe_base, bam_path)
@@ -255,7 +268,9 @@ def calculate_dynamic_coverage(
 
     try:
         import pysam
-        with pysam.AlignmentFile(bam_path, "rb") as af:
+        open_mode = "rc" if is_cram else "rb"
+        open_kwargs = {"reference_filename": ref_path} if (is_cram and ref_path) else {}
+        with pysam.AlignmentFile(bam_path, open_mode, **open_kwargs) as af:
             # Handle contig naming convention (chr17 vs 17)
             ref_chrom = chrom
             if ref_chrom not in af.references:

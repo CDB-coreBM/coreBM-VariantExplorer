@@ -1,12 +1,51 @@
 <!-- Case Ingestion Modal -->
 <div class="modal-backdrop" id="uploadModal">
-  <div class="modal-dialog">
+  <div class="modal-dialog" style="max-width: 620px; width: 94%;">
     <div class="modal-header">
       <h3 style="font-size: 1rem;"><i class="fa-solid fa-folder-plus"></i> Ingest Clinical ONT Case</h3>
       <button class="drawer-close" onclick="closeUploadModal()">&times;</button>
     </div>
     <div class="modal-body">
-      <form id="ingestCaseForm" style="display: flex; flex-direction: column; gap: 0.9rem;">
+      <!-- Mode Switcher: EPI2ME Output Directory vs Manual File Upload -->
+      <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem; border-bottom: 1px solid #334155; padding-bottom: 0.65rem;">
+        <button type="button" id="ingestTabEpi2meBtn" class="btn btn-primary" style="font-size: 0.8rem; flex: 1;" onclick="switchIngestMode('epi2me')">
+          <i class="fa-solid fa-folder-tree"></i> EPI2ME wf-human-variation Directory
+        </button>
+        <button type="button" id="ingestTabManualBtn" class="btn btn-secondary" style="font-size: 0.8rem; flex: 1;" onclick="switchIngestMode('manual')">
+          <i class="fa-solid fa-file-arrow-up"></i> Manual VCF / bedMethyl Upload
+        </button>
+      </div>
+
+      <!-- EPI2ME Directory Ingestion Form -->
+      <form id="ingestEpi2meForm" style="display: flex; flex-direction: column; gap: 0.85rem;">
+        <div>
+          <label class="filter-label">EPI2ME wf-human-variation Output Directory Path *</label>
+          <div style="display: flex; gap: 0.5rem;">
+            <input type="text" id="epi2meDirInput" class="filter-control" style="flex: 1; font-family: monospace;" placeholder="/path/to/wf-human-variation/output_dir" required>
+            <button type="button" id="scanEpi2meDirBtn" class="btn btn-secondary" style="white-space: nowrap;">
+              <i class="fa-solid fa-magnifying-glass"></i> Scan
+            </button>
+          </div>
+          <div id="epi2meScanResult" style="display: none; margin-top: 0.5rem; padding: 0.6rem 0.75rem; background: #0f172a; border: 1px solid #334155; border-radius: 6px; font-size: 0.78rem; color: #cbd5e1;"></div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+          <div>
+            <label class="filter-label">Case / Sample ID (auto-detected if empty)</label>
+            <input type="text" id="epi2meCaseCode" class="filter-control" style="width: 100%;" placeholder="e.g. 21010298">
+          </div>
+          <div>
+            <label class="filter-label">Patient Name / Label</label>
+            <input type="text" id="epi2mePatientName" class="filter-control" style="width: 100%;" placeholder="e.g. Patient 21010298">
+          </div>
+        </div>
+        <div>
+          <label class="filter-label">Clinical Indication</label>
+          <input type="text" id="epi2meIndication" class="filter-control" style="width: 100%;" value="Comprehensive Long-Read Whole Genome Sequencing (wf-human-variation)">
+        </div>
+      </form>
+
+      <!-- Manual File Upload Form -->
+      <form id="ingestCaseForm" style="display: none; flex-direction: column; gap: 0.9rem;">
         <div>
           <label class="filter-label">Case / Sample ID *</label>
           <input type="text" id="newCaseId" class="filter-control" style="width: 100%;" placeholder="e.g. CLINIC-ONT-2026-002" required>
@@ -35,13 +74,13 @@
         </div>
         <div>
           <label class="filter-label">DNA Methylation (modkit 18-col bedMethyl)</label>
-          <input type="file" id="bedMethFile" class="filter-control" style="width: 100%;" accept=".bed,.bed.gz,.bedmethyl">
+          <input type="file" id="bedMethFile" class="filter-control" style="width: 100%;" accept=".bed,.bed.gz,.bedmethyl,.bedmethyl.gz">
         </div>
       </form>
     </div>
     <div class="modal-footer">
       <button class="btn btn-secondary" onclick="closeUploadModal()">Cancel</button>
-      <button class="btn btn-teal" id="submitIngestBtn"><i class="fa-solid fa-cloud-arrow-up"></i> Process & Ingest Case</button>
+      <button class="btn btn-teal" id="submitIngestBtn"><i class="fa-solid fa-cloud-arrow-up"></i> Process &amp; Ingest Case</button>
     </div>
   </div>
 </div>
@@ -95,9 +134,14 @@
                 <div id="panelActiveGeneCount" style="font-size: 0.78rem; color: #cbd5e1; margin-top: 0.25rem;">81 Curated Genes</div>
               </div>
             </div>
-            <p id="panelDetailDesc" style="font-size: 0.8rem; color: #cbd5e1; margin: 0; line-height: 1.4;">
-              American College of Medical Genetics actionable findings.
-            </p>
+            <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid #334155;">
+              <p id="panelDetailDesc" style="font-size: 0.8rem; color: #cbd5e1; margin: 0; line-height: 1.4; flex: 1;">
+                American College of Medical Genetics actionable findings.
+              </p>
+              <button id="deletePanelBtn" class="btn" style="padding: 0.25rem 0.65rem; font-size: 0.75rem; margin-left: 0.75rem; background: #dc2626; color: white; border: none; border-radius: 4px; cursor: pointer;" onclick="deleteCurrentPanel()" title="Permanently delete this gene panel">
+                <i class="fa-solid fa-trash"></i> Delete Panel
+              </button>
+            </div>
           </div>
 
           <!-- Interactive Gene Set Workspace -->

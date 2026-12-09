@@ -919,3 +919,215 @@ body {
   border: 1px solid rgba(239, 68, 68, 0.2);
   border-left-width: 4px;
 }
+
+
+/* =====================================================================
+   Official Hospital Clínic Barcelona / CDB Header Logo Pill
+   ===================================================================== */
+.clinic-logo-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  background: #ffffff;
+  padding: 0.25rem 0.65rem;
+  border-radius: 6px;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+  height: 40px;
+}
+
+.clinic-logo-img {
+  height: 30px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+}
+
+.clinic-logo-divider {
+  width: 1px;
+  height: 24px;
+  background: #cbd5e1;
+  display: inline-block;
+}
+
+.cdb-logo-img {
+  height: 32px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+  border-radius: 3px;
+}
+
+/* =====================================================================
+   Resizable & Collapsible Left Sidebar (coreBM-panel_explorer pattern)
+   ===================================================================== */
+.app-sidebar.animate-resize {
+  transition: width 0.2s ease, min-width 0.2s ease, max-width 0.2s ease;
+}
+
+.sidebar-resizer {
+  width: 5px;
+  cursor: col-resize;
+  background: #1e293b;
+  flex-shrink: 0;
+  transition: background 0.15s ease;
+  position: relative;
+  z-index: 20;
+}
+
+.sidebar-resizer:hover,
+.sidebar-resizer.is-dragging {
+  background: var(--medical-teal);
+}
+
+body.is-resizing-sidebar {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+
+.sidebar-collapse-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  background: rgba(255, 255, 255, 0.06);
+  color: #cbd5e1;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 6px;
+  padding: 0.45rem 0.65rem;
+  margin-bottom: 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.sidebar-collapse-btn:hover {
+  background: rgba(0, 168, 150, 0.2);
+  color: #ffffff;
+  border-color: var(--medical-teal);
+}
+
+.app-sidebar.sidebar-collapsed {
+  align-items: center;
+}
+
+.app-sidebar.sidebar-collapsed .sidebar-nav {
+  width: 100%;
+  align-items: center;
+  padding: 0.85rem 0.35rem;
+  gap: 0.45rem;
+}
+
+.app-sidebar.sidebar-collapsed .sidebar-item {
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  justify-content: center;
+  align-items: center;
+  border-left: none;
+  border-radius: 10px;
+  position: relative;
+}
+
+.app-sidebar.sidebar-collapsed .sidebar-item.active {
+  background-color: rgba(0, 168, 150, 0.25);
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.45);
+}
+
+.app-sidebar.sidebar-collapsed .sidebar-icon {
+  font-size: 1.45rem;
+  margin: 0;
+}
+
+.app-sidebar.sidebar-collapsed .sidebar-label,
+.app-sidebar.sidebar-collapsed .sidebar-badge,
+.app-sidebar.sidebar-collapsed .sidebar-footer-info {
+  display: none !important;
+}
+
+.app-sidebar.sidebar-collapsed .sidebar-footer {
+  padding: 0.5rem 0.35rem;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+}
+
+.app-sidebar.sidebar-collapsed .sidebar-collapse-btn {
+  width: 48px;
+  height: 44px;
+  padding: 0;
+  margin-bottom: 0;
+}
+
+.app-sidebar.sidebar-collapsed .sidebar-collapse-icon {
+  transform: rotate(180deg);
+  font-size: 1.15rem;
+}
+
+/* Floating tooltip on hover when collapsed */
+.app-sidebar.sidebar-collapsed .sidebar-item::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: calc(100% + 12px);
+  top: 50%;
+  transform: translateY(-50%) scale(0.95);
+  background: #0f172a;
+  color: #ffffff;
+  padding: 6px 12px;
+  border-radius: 6px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+  border: 1px solid #334155;
+  z-index: 999;
+}
+
+.app-sidebar.sidebar-collapsed .sidebar-item:hover::after {
+  opacity: 1;
+  transform: translateY(-50%) scale(1);
+}
+
+/* =====================================================================
+   SV Compact Gene List Truncation & Light-Theme IGV / Studio Helpers
+   ===================================================================== */
+.sv-genes-cell {
+  max-width: 260px;
+  line-height: 1.35;
+}
+
+.sv-genes-more {
+  display: inline-block;
+  margin-left: 0.3rem;
+  padding: 0.08rem 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--clinical-blue);
+  background: #e0f2fe;
+  border: 1px solid #bae6fd;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sv-genes-more:hover {
+  background: #bae6fd;
+  color: #0369a1;
+}
+
+.sv-genes-expanded {
+  margin-top: 0.35rem;
+  padding: 0.4rem 0.55rem;
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 0.76rem;
+  color: #1e293b;
+  word-break: break-word;
+  max-height: 140px;
+  overflow-y: auto;
+}

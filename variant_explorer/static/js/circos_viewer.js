@@ -55,10 +55,10 @@ function initCircosLayout() {
 }
 
 function getCircosCoords(chromName, pos, radius) {
-  if (!chromName) return { x: CIRCOS_CONFIG.center, y: CIRCOS_CONFIG.center, angleRad: 0 };
+  if (!chromName) return null;
   const normName = chromName.toLowerCase().startsWith('chr') ? chromName.toLowerCase() : 'chr' + chromName.toLowerCase();
   const chrom = CIRCOS_CONFIG.chromosomes.find((c) => c.name.toLowerCase() === normName);
-  if (!chrom) return { x: CIRCOS_CONFIG.center, y: CIRCOS_CONFIG.center, angleRad: 0 };
+  if (!chrom) return null;
 
   const numPos = typeof pos === 'number' && !isNaN(pos) ? pos : Number(pos || 0);
   const frac = Math.max(0, Math.min(1, numPos / chrom.length));
@@ -73,8 +73,10 @@ function getCircosCoords(chromName, pos, radius) {
   };
 }
 
-function renderCircosPlot(svList) {
+function renderCircosPlot(svList, totalSvCount = null) {
   currentCircosSVs = svList || [];
+  selectedCircosSV = null;
+  const totalCohortSvs = totalSvCount !== null ? totalSvCount : currentCircosSVs.length;
   const svgContainer = document.getElementById('circosSvgContainer');
   if (!svgContainer) return;
 
@@ -87,24 +89,24 @@ function renderCircosPlot(svList) {
   const rLabel = CIRCOS_CONFIG.labelRadius;
 
   let svg = `
-    <svg id="circosSvg" viewBox="0 0 ${CIRCOS_CONFIG.size} ${CIRCOS_CONFIG.size}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" style="font-family:Inter, system-ui, sans-serif; background:#0b1329; border-radius:12px; user-select:none;">
+    <svg id="circosSvg" viewBox="0 0 ${CIRCOS_CONFIG.size} ${CIRCOS_CONFIG.size}" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg" style="font-family:Inter, system-ui, sans-serif; background:#ffffff; border:1px solid #e2e8f0; border-radius:12px; user-select:none;">
       <defs>
         <filter id="circosGlow">
-          <feGaussianBlur stdDeviation="3" result="blur"/>
+          <feGaussianBlur stdDeviation="2" result="blur"/>
           <feMerge>
             <feMergeNode in="blur"/>
             <feMergeNode in="SourceGraphic"/>
           </feMerge>
         </filter>
         <radialGradient id="circosCenterGrad" cx="50%" cy="50%" r="50%">
-          <stop offset="0%" stop-color="#0f172a" stop-opacity="0.9"/>
-          <stop offset="85%" stop-color="#0b1329" stop-opacity="1"/>
+          <stop offset="0%" stop-color="#f8fafc" stop-opacity="1"/>
+          <stop offset="85%" stop-color="#f1f5f9" stop-opacity="1"/>
         </radialGradient>
       </defs>
 
       <!-- Center background -->
       <circle cx="${cx}" cy="${cy}" r="${rIn - 2}" fill="url(#circosCenterGrad)"/>
-      <circle cx="${cx}" cy="${cy}" r="${rIn - 2}" fill="none" stroke="#1e293b" stroke-width="1"/>
+      <circle cx="${cx}" cy="${cy}" r="${rIn - 2}" fill="none" stroke="#cbd5e1" stroke-width="1"/>
   `;
 
   // Draw Chromosome Ideogram Bands
@@ -133,7 +135,7 @@ function renderCircosPlot(svList) {
 
     // Chromosome band
     svg += `
-      <path d="${pathData}" fill="${chrom.color}" opacity="0.85" stroke="#0f172a" stroke-width="1.5" class="circos-chrom-band" data-chrom="${chrom.name}">
+      <path d="${pathData}" fill="${chrom.color}" opacity="0.88" stroke="#ffffff" stroke-width="1.5" class="circos-chrom-band" data-chrom="${chrom.name}">
         <title>${chrom.name} (${(chrom.length / 1000000).toFixed(1)} Mb)</title>
       </path>
     `;
@@ -145,7 +147,7 @@ function renderCircosPlot(svList) {
     const shortLabel = chrom.name.replace('chr', '');
 
     svg += `
-      <text x="${lx}" y="${ly}" fill="#cbd5e1" font-size="9" font-weight="700" text-anchor="middle" dominant-baseline="central">
+      <text x="${lx}" y="${ly}" fill="#334155" font-size="9.5" font-weight="700" text-anchor="middle" dominant-baseline="central">
         ${shortLabel}
       </text>
     `;
@@ -154,6 +156,7 @@ function renderCircosPlot(svList) {
   // Draw SV Connections & Translocation Chords
   const typeFilterEl = document.getElementById('circosTypeFilter');
   const filterType = (typeFilterEl && typeFilterEl.value) || '';
+  let plottedCount = 0;
 
   currentCircosSVs.forEach((sv, idx) => {
     const t = (sv.sv_type || '').toUpperCase();
@@ -169,6 +172,9 @@ function renderCircosPlot(svList) {
 
     const p1 = getCircosCoords(chr1, pos1, rIn - 4);
     const p2 = getCircosCoords(chr2, pos2, rIn - 4);
+    // Skip SVs on unplaced/decoy contigs not represented on canonical chromosomes
+    if (!p1 || !p2) return;
+    plottedCount++;
 
     const isSelected = selectedCircosSV && selectedCircosSV.id === sv.id;
     const isTransloc = t === 'BND' || chr1.toLowerCase() !== chr2.toLowerCase();
@@ -212,11 +218,14 @@ function renderCircosPlot(svList) {
 
   // Center legend / instructions if no variant selected
   if (!selectedCircosSV) {
+    const countCaption = totalCohortSvs > plottedCount
+      ? `Plotted ${plottedCount.toLocaleString()} prioritized of ${totalCohortSvs.toLocaleString()} SVs`
+      : `${plottedCount.toLocaleString()} structural variants plotted`;
     svg += `
       <g transform="translate(${cx}, ${cy})">
-        <text y="-10" fill="#00a896" font-size="12" font-weight="800" text-anchor="middle" letter-spacing="0.5">COMPLEX SV & FUSIONS</text>
+        <text y="-10" fill="#00a896" font-size="12" font-weight="800" text-anchor="middle" letter-spacing="0.5">COMPLEX SV &amp; FUSIONS</text>
         <text y="8" fill="#94a3b8" font-size="9" text-anchor="middle">Click any chord to explore</text>
-        <text y="24" fill="#64748b" font-size="8" text-anchor="middle">${currentCircosSVs.length} structural variants loaded</text>
+        <text y="24" fill="#64748b" font-size="8" text-anchor="middle">${countCaption}</text>
       </g>
     `;
   }
@@ -448,36 +457,36 @@ function renderComplexVariantInspector(sv) {
   const sizeText = sv.sv_len ? `${Math.abs(sv.sv_len).toLocaleString()} bp` : 'Translocation Breakend';
 
   panel.innerHTML = `
-    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem; border-bottom: 1px solid #1e293b; padding-bottom: 0.75rem;">
+    <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 1rem; border-bottom: 1px solid #e2e8f0; padding-bottom: 0.75rem;">
       <div>
         <div style="display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.25rem;">
           <span class="badge ${isTransloc ? 'badge-sv-bnd' : 'badge-sv-del'}">${sv.sv_type}</span>
-          <h3 style="font-size: 1.15rem; font-weight: 800; color: #f8fafc; margin: 0;">${geneTitle}</h3>
+          <h3 style="font-size: 1.15rem; font-weight: 800; color: #0f172a; margin: 0;">${geneTitle}</h3>
         </div>
-        <span style="font-size: 0.8rem; color: #94a3b8;">Topology: ${isTransloc ? 'Inter-Chromosomal Translocation / Breakend' : 'Intra-Chromosomal Rearrangement'}</span>
+        <span style="font-size: 0.8rem; color: #64748b;">Topology: ${isTransloc ? 'Inter-Chromosomal Translocation / Breakend' : 'Intra-Chromosomal Rearrangement'}</span>
       </div>
       <div>${therapyBadge}</div>
     </div>
 
     <!-- Breakpoint Junction Visualizer -->
-    <div style="background: #0f172a; border: 1px solid #1e293b; border-radius: 8px; padding: 0.85rem; margin-bottom: 1rem;">
-      <div style="font-size: 0.75rem; font-weight: 700; color: #38bdf8; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.5rem;">
-        <i class="fa-solid fa-code-merge"></i> Breakpoint Coordinates & Fusion Junction
+    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 8px; padding: 0.85rem; margin-bottom: 1rem;">
+      <div style="font-size: 0.75rem; font-weight: 700; color: #0369a1; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 0.5rem;">
+        <i class="fa-solid fa-code-merge"></i> Breakpoint Coordinates &amp; Fusion Junction
       </div>
       <div style="display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 0.75rem; text-align: center;">
-        <div style="background: #1e293b; padding: 0.5rem; border-radius: 6px;">
-          <div style="font-weight: 700; color: #f8fafc;">${genes[0] || chr1}</div>
-          <div style="font-family: monospace; font-size: 0.8rem; color: #38bdf8;">${chr1}:${pos1.toLocaleString()}</div>
+        <div style="background: #f1f5f9; padding: 0.5rem; border-radius: 6px;">
+          <div style="font-weight: 700; color: #0f172a;">${genes[0] || chr1}</div>
+          <div style="font-family: monospace; font-size: 0.8rem; color: #0284c7;">${chr1}:${pos1.toLocaleString()}</div>
           <div style="font-size: 0.7rem; color: #64748b;">Breakpoint 1 (5')</div>
         </div>
 
-        <div style="color: #ef4444; font-size: 1.25rem; font-weight: 800;">
+        <div style="color: #dc2626; font-size: 1.25rem; font-weight: 800;">
           <i class="fa-solid fa-arrow-right-arrow-left"></i>
         </div>
 
-        <div style="background: #1e293b; padding: 0.5rem; border-radius: 6px;">
-          <div style="font-weight: 700; color: #f8fafc;">${genes[1] || genes[0] || chr2}</div>
-          <div style="font-family: monospace; font-size: 0.8rem; color: #f59e0b;">${chr2}:${pos2.toLocaleString()}</div>
+        <div style="background: #f1f5f9; padding: 0.5rem; border-radius: 6px;">
+          <div style="font-weight: 700; color: #0f172a;">${genes[1] || genes[0] || chr2}</div>
+          <div style="font-family: monospace; font-size: 0.8rem; color: #d97706;">${chr2}:${pos2.toLocaleString()}</div>
           <div style="font-size: 0.7rem; color: #64748b;">Breakpoint 2 (3')</div>
         </div>
       </div>
@@ -485,19 +494,19 @@ function renderComplexVariantInspector(sv) {
 
     <!-- ONT Long-Read Evidence Grid -->
     <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.5rem; margin-bottom: 1rem;">
-      <div class="meta-item" style="background: #0f172a; padding: 0.6rem; border-radius: 6px; border: 1px solid #1e293b;">
+      <div class="meta-item" style="background: #ffffff; padding: 0.6rem; border-radius: 6px; border: 1px solid #e2e8f0;">
         <span class="meta-label">Supporting Reads</span>
-        <span class="meta-value" style="color: #10b981; font-weight: 800;">${sv.support_reads || 0} reads</span>
+        <span class="meta-value" style="color: #059669; font-weight: 800;">${sv.support_reads || 0} reads</span>
       </div>
-      <div class="meta-item" style="background: #0f172a; padding: 0.6rem; border-radius: 6px; border: 1px solid #1e293b;">
+      <div class="meta-item" style="background: #ffffff; padding: 0.6rem; border-radius: 6px; border: 1px solid #e2e8f0;">
         <span class="meta-label">Total Depth</span>
         <span class="meta-value">${sv.total_depth || '-'}x</span>
       </div>
-      <div class="meta-item" style="background: #0f172a; padding: 0.6rem; border-radius: 6px; border: 1px solid #1e293b;">
+      <div class="meta-item" style="background: #ffffff; padding: 0.6rem; border-radius: 6px; border: 1px solid #e2e8f0;">
         <span class="meta-label">Variant Allele Frac</span>
-        <span class="meta-value" style="color: #f59e0b; font-weight: 800;">${vafPercent}%</span>
+        <span class="meta-value" style="color: #d97706; font-weight: 800;">${vafPercent}%</span>
       </div>
-      <div class="meta-item" style="background: #0f172a; padding: 0.6rem; border-radius: 6px; border: 1px solid #1e293b;">
+      <div class="meta-item" style="background: #ffffff; padding: 0.6rem; border-radius: 6px; border: 1px solid #e2e8f0;">
         <span class="meta-label">Span / Size</span>
         <span class="meta-value">${sizeText}</span>
       </div>
@@ -523,21 +532,12 @@ function renderComplexVariantInspector(sv) {
 }
 
 function jumpToCircosLocus(chrom, pos) {
+  if (typeof window.jumpToLocus === 'function') {
+    window.jumpToLocus(chrom, pos);
+    return;
+  }
   const sidebarLocusItem = document.querySelector('[data-view="locus-view"]');
   if (sidebarLocusItem) sidebarLocusItem.click();
-
-  setTimeout(() => {
-    const cInput = document.getElementById('locusChromInput');
-    const sInput = document.getElementById('locusStartInput');
-    const eInput = document.getElementById('locusEndInput');
-    if (cInput && sInput && eInput) {
-      cInput.value = chrom;
-      sInput.value = Math.max(1, pos - 15000);
-      eInput.value = pos + 15000;
-      const renderBtn = document.getElementById('locusRenderBtn');
-      if (renderBtn) renderBtn.click();
-    }
-  }, 100);
 }
 
 function addSvToReportFromCircos(svId) {
@@ -545,7 +545,7 @@ function addSvToReportFromCircos(svId) {
   if (!sv) return;
   if (typeof addVariantToClinicalReport === 'function') {
     addVariantToClinicalReport(sv);
-    renderCircosInspector(sv);
+    renderComplexVariantInspector(sv);
     if (typeof renderSvTable === 'function' && typeof svData !== 'undefined') {
       renderSvTable(svData);
     }
@@ -558,7 +558,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const typeFilter = document.getElementById('circosTypeFilter');
   if (typeFilter) {
     typeFilter.addEventListener('change', () => {
-      renderCircosPlot(currentCircosSVs);
+      if (AppState.activeCaseId && typeof window.fetchCircosForCase === 'function') {
+        window.fetchCircosForCase(AppState.activeCaseId, typeFilter.value || '');
+      } else {
+        renderCircosPlot(currentCircosSVs);
+      }
     });
   }
 
@@ -567,7 +571,11 @@ document.addEventListener('DOMContentLoaded', () => {
     resetBtn.addEventListener('click', () => {
       if (document.getElementById('circosTypeFilter')) document.getElementById('circosTypeFilter').value = '';
       selectedCircosSV = null;
-      renderCircosPlot(currentCircosSVs);
+      if (AppState.activeCaseId && typeof window.fetchCircosForCase === 'function') {
+        window.fetchCircosForCase(AppState.activeCaseId, '');
+      } else {
+        renderCircosPlot(currentCircosSVs);
+      }
     });
   }
 });

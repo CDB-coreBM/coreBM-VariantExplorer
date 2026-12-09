@@ -15,8 +15,15 @@ async function loadGenePanelsDropdown() {
 
     const snvSelect = document.getElementById('snvPanelFilter');
     const svSelect = document.getElementById('svPanelFilter');
+    const methSelect = document.getElementById('methPanelFilter');
 
     const optionsHtml = ['<option value="">All Genes (Genome-wide)</option>'].concat(
+      allPanelsCache.map((p) => {
+        return `<option value="${p.id}">${p.name} (${p.version_str || 'v1.0'} - ${p.gene_count || 0} genes)</option>`;
+      })
+    ).join('');
+
+    const methOptionsHtml = ['<option value="">Curated Clinical Loci (Default)</option>'].concat(
       allPanelsCache.map((p) => {
         return `<option value="${p.id}">${p.name} (${p.version_str || 'v1.0'} - ${p.gene_count || 0} genes)</option>`;
       })
@@ -31,6 +38,11 @@ async function loadGenePanelsDropdown() {
       const currentVal = svSelect.value;
       svSelect.innerHTML = optionsHtml;
       if (currentVal) svSelect.value = currentVal;
+    }
+    if (methSelect) {
+      const currentVal = methSelect.value;
+      methSelect.innerHTML = methOptionsHtml;
+      if (currentVal) methSelect.value = currentVal;
     }
   } catch (err) {
     console.error('Error loading gene panels dropdown:', err);
@@ -284,6 +296,11 @@ async function publishPanelVersionBump() {
     if (svPanelVal == activePanelData.id && typeof loadSvVariants === 'function') {
       loadSvVariants(false);
     }
+    const methPanelEl = document.getElementById('methPanelFilter');
+    const methPanelVal = methPanelEl ? methPanelEl.value : null;
+    if (methPanelVal == activePanelData.id && typeof loadMethylationRegions === 'function') {
+      loadMethylationRegions();
+    }
   } catch (err) {
     console.error('Error publishing version bump:', err);
     showToast(`Error publishing version: ${err.message}`, 'error');
@@ -507,6 +524,45 @@ async function submitCreateNewPanel() {
   } catch (err) {
     console.error('Error creating panel:', err);
     showToast(`Error: ${err.message}`, 'error');
+  }
+}
+
+async function deleteCurrentPanel() {
+  if (!activePanelData || !activePanelData.id) {
+    showToast('No panel selected to delete', 'warning');
+    return;
+  }
+
+  const pName = activePanelData.name || 'this panel';
+  const confirmed = confirm(`Are you sure you want to permanently delete "${pName}"?\n\nThis will remove the panel and all associated versions.`);
+  if (!confirmed) return;
+
+  try {
+    const res = await fetch(`/api/panels/${activePanelData.id}`, {
+      method: 'DELETE'
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.message || 'Failed to delete panel');
+    }
+
+    showToast(data.message || `Panel "${pName}" removed successfully.`, 'success');
+    activePanelData = null;
+    currentWorkingGenes = [];
+
+    await loadGenePanelsDropdown();
+    renderPanelList();
+    if (allPanelsCache.length > 0) {
+      await selectPanelInModal(allPanelsCache[0].id);
+    } else {
+      const detailContainer = document.getElementById('panelDetailContainer');
+      if (detailContainer) {
+        detailContainer.style.display = 'none';
+      }
+    }
+  } catch (err) {
+    console.error('Error deleting panel:', err);
+    showToast(`Error deleting panel: ${err.message}`, 'error');
   }
 }
 

@@ -11,13 +11,15 @@
 <body>
   <header class="clinic-header">
     <div class="brand-section">
-      <span class="hospital-badge">CLÍNIC BARCELONA</span>
+      <div class="clinic-logo-pill" title="Hospital Clínic Barcelona · Centre de Diagnòstic Biomèdic (CDB)">
+        <img src="{{ url_for('static', filename='img/clinic_cdb_logo.png') }}" alt="Clínic Barcelona · Centre de Diagnòstic Biomèdic" class="clinic-logo-img">
+      </div>
       <div>
         <div class="brand-title">
           <i class="fa-solid fa-dna" style="color: #00a896;"></i>
           CoreBM Long-Read Variant Explorer
         </div>
-        <div class="brand-subtitle">Clinical Long-Read Interpretation & Epigenetics (Oxford Nanopore)</div>
+        <div class="brand-subtitle">Clinical Long-Read Interpretation &amp; Epigenetics (Oxford Nanopore)</div>
       </div>
     </div>
     
@@ -39,49 +41,58 @@
   </header>
 
   <div class="app-container">
-    <!-- Sidebar Navigation -->
-    <nav class="app-sidebar">
+    <!-- Resizable & Collapsible Sidebar Navigation -->
+    <nav class="app-sidebar" id="appSidebar">
       <ul class="sidebar-nav">
-        <li class="sidebar-item active" data-view="qc-view">
-          <i class="fa-solid fa-microscope"></i>
-          <span>Case QC & Phasing</span>
+        <li class="sidebar-item active" data-view="qc-view" data-tooltip="Case QC & Phasing" title="Case QC & Phasing">
+          <i class="fa-solid fa-microscope sidebar-icon"></i>
+          <span class="sidebar-label">Case QC &amp; Phasing</span>
         </li>
-        <li class="sidebar-item" data-view="snv-view">
-          <i class="fa-solid fa-list-check"></i>
-          <span>SNVs & Indels</span>
+        <li class="sidebar-item" data-view="snv-view" data-tooltip="SNVs & Indels" title="SNVs & Indels">
+          <i class="fa-solid fa-list-check sidebar-icon"></i>
+          <span class="sidebar-label">SNVs &amp; Indels</span>
           <span class="sidebar-badge" id="badgeSnvCount">0</span>
         </li>
-        <li class="sidebar-item" data-view="sv-view">
-          <i class="fa-solid fa-scissors"></i>
-          <span>Structural Variants</span>
+        <li class="sidebar-item" data-view="sv-view" data-tooltip="Structural Variants" title="Structural Variants">
+          <i class="fa-solid fa-scissors sidebar-icon"></i>
+          <span class="sidebar-label">Structural Variants</span>
           <span class="sidebar-badge" id="badgeSvCount">0</span>
         </li>
-        <li class="sidebar-item" data-view="methylation-view">
-          <i class="fa-solid fa-circle-nodes"></i>
-          <span>DNA Methylation</span>
+        <li class="sidebar-item" data-view="methylation-view" data-tooltip="DNA Methylation" title="DNA Methylation">
+          <i class="fa-solid fa-circle-nodes sidebar-icon"></i>
+          <span class="sidebar-label">DNA Methylation</span>
           <span class="sidebar-badge" id="badgeMethCount">0</span>
         </li>
-        <li class="sidebar-item" data-view="repeats-view">
-          <i class="fa-solid fa-arrows-left-right-to-line"></i>
-          <span>Tandem Repeats</span>
+        <li class="sidebar-item" data-view="repeats-view" data-tooltip="Tandem Repeats" title="Tandem Repeats">
+          <i class="fa-solid fa-arrows-left-right-to-line sidebar-icon"></i>
+          <span class="sidebar-label">Tandem Repeats</span>
           <span class="sidebar-badge" id="badgeRepeatsCount">0</span>
         </li>
-        <li class="sidebar-item" data-view="locus-view">
-          <i class="fa-solid fa-chart-line"></i>
-          <span>Multi-Track Locus</span>
+        <li class="sidebar-item" data-view="locus-view" data-tooltip="Multi-Track Locus (IGV)" title="Multi-Track Locus (IGV)">
+          <i class="fa-solid fa-chart-line sidebar-icon"></i>
+          <span class="sidebar-label">Multi-Track Locus</span>
         </li>
-        <li class="sidebar-item" data-view="report-view">
-          <i class="fa-solid fa-file-medical"></i>
-          <span>Clinical Report</span>
+        <li class="sidebar-item" data-view="report-view" data-tooltip="Clinical Report" title="Clinical Report">
+          <i class="fa-solid fa-file-medical sidebar-icon"></i>
+          <span class="sidebar-label">Clinical Report</span>
         </li>
       </ul>
 
       <div class="sidebar-footer">
-        <div><strong>Hospital Clínic de Barcelona</strong></div>
-        <div style="color: #475569;">Centre de Diagnòstic Biomèdic (CDB)</div>
-        <div style="color: #00a896; margin-top: 0.25rem;">v1.2.0-PROD (ONT R10.4.1)</div>
+        <button type="button" class="sidebar-collapse-btn" id="sidebarCollapseToggle" title="Collapse / Expand Sidebar (Ctrl+B)" data-tooltip="Collapse Sidebar">
+          <i class="fa-solid fa-angles-left sidebar-collapse-icon"></i>
+          <span class="sidebar-label sidebar-collapse-text">Collapse Menu</span>
+        </button>
+        <div class="sidebar-footer-info">
+          <div><strong>Hospital Clínic de Barcelona</strong></div>
+          <div style="color: #64748b;">Centre de Diagnòstic Biomèdic (CDB)</div>
+          <div style="color: #00a896; margin-top: 0.25rem;">v1.4.0-PROD (ONT R10.4.1)</div>
+        </div>
       </div>
     </nav>
+
+    <!-- Draggable Sidebar Resizer Handle -->
+    <div class="sidebar-resizer" id="sidebarResizer" title="Drag to resize menu · Double-click to collapse/expand"></div>
 
     <!-- Main Content -->
     <main class="app-content" id="mainContent">
@@ -92,11 +103,11 @@
   <!-- Detail Drawer -->
   <aside class="detail-drawer" id="detailDrawer" aria-label="Variant Detail Panel">
     <div class="drawer-header">
-      <div>
-        <h3 id="drawerTitle" style="font-size: 1.1rem; font-weight: 700;">Variant Details</h3>
+      <div style="min-width: 0; flex: 1; padding-right: 0.5rem;">
+        <h3 id="drawerTitle" style="font-size: 1.05rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">Variant Details</h3>
         <p id="drawerSubtitle" style="font-size: 0.8rem; color: #cbd5e1;">Genomic Coordinates</p>
       </div>
-      <button class="drawer-close" id="closeDrawerBtn" aria-label="Close Detail Drawer">&times;</button>
+      <button class="drawer-close" id="closeDrawerBtn" aria-label="Close Detail Drawer" style="flex-shrink: 0;">&times;</button>
     </div>
     
     <div class="drawer-body" id="drawerContent">
@@ -104,6 +115,9 @@
     </div>
     
     <div class="drawer-footer">
+      <button class="btn btn-secondary" id="drawerCloseFooterBtn" onclick="closeDetailDrawer()">
+        <i class="fa-solid fa-xmark"></i> Close
+      </button>
       <button class="btn btn-secondary" id="drawerInspectLocusBtn">
         <i class="fa-solid fa-magnifying-glass-location"></i> Inspect in Locus Track
       </button>

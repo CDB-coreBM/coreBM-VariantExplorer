@@ -69,9 +69,11 @@ function renderNoCaseSelectedState() {
   const bSnv = document.getElementById('badgeSnvCount');
   const bSv = document.getElementById('badgeSvCount');
   const bMeth = document.getElementById('badgeMethCount');
+  const bRepeats = document.getElementById('badgeRepeatsCount');
   if (bSnv) bSnv.textContent = '-';
   if (bSv) bSv.textContent = '-';
   if (bMeth) bMeth.textContent = '-';
+  if (bRepeats) bRepeats.textContent = '-';
 
   const sSample = document.getElementById('snvSummarySample');
   const sDepth = document.getElementById('snvSummaryDepth');
@@ -195,6 +197,7 @@ function updateHeaderBadges(caseData) {
   const bSnv = document.getElementById('badgeSnvCount');
   const bSv = document.getElementById('badgeSvCount');
   const bMeth = document.getElementById('badgeMethCount');
+  const bRepeats = document.getElementById('badgeRepeatsCount');
   if (bSnv) {
     bSnv.textContent = (snvM.total_snv || 0).toLocaleString();
     if (c.case_id === 'HG002-GIAB-ONT-R10') {
@@ -208,6 +211,10 @@ function updateHeaderBadges(caseData) {
     }
   }
   if (bMeth) bMeth.textContent = (methM.total_regions || 0).toLocaleString();
+  if (bRepeats) {
+    const repM = caseData.repeats_metrics || {};
+    bRepeats.textContent = (repM.total_repeats !== undefined && repM.total_repeats !== null ? repM.total_repeats : 0).toLocaleString();
+  }
 
   const sSample = document.getElementById('snvSummarySample');
   const sDepth = document.getElementById('snvSummaryDepth');
@@ -258,6 +265,10 @@ document.addEventListener('DOMContentLoaded', () => {
   if (caseSelect) {
     caseSelect.addEventListener('change', (e) => {
       AppState.activeCaseId = e.target.value;
+      // Clear cross-case visualization caches before switching
+      if (typeof window.resetIgvBrowser === 'function') window.resetIgvBrowser();
+      if (typeof window.resetCircosCache === 'function') window.resetCircosCache();
+      if (typeof window.resetMethylationCache === 'function') window.resetMethylationCache();
       // Per clinical workflow: Once a case is selected by default it goes to the Case QC & Phasing tab
       switchView('qc-view');
       fetchActiveCaseDetails();
@@ -384,6 +395,28 @@ async function loadCaseQcAndPhasing() {
   }
 }
 
+let activeIngestMode = 'epi2me';
+
+function switchIngestMode(mode) {
+  activeIngestMode = mode === 'manual' ? 'manual' : 'epi2me';
+  const epiForm = document.getElementById('ingestEpi2meForm');
+  const manForm = document.getElementById('ingestCaseForm');
+  const epiBtn = document.getElementById('ingestTabEpi2meBtn');
+  const manBtn = document.getElementById('ingestTabManualBtn');
+
+  if (activeIngestMode === 'epi2me') {
+    if (epiForm) epiForm.style.display = 'flex';
+    if (manForm) manForm.style.display = 'none';
+    if (epiBtn) epiBtn.className = 'btn btn-primary';
+    if (manBtn) manBtn.className = 'btn btn-secondary';
+  } else {
+    if (epiForm) epiForm.style.display = 'none';
+    if (manForm) manForm.style.display = 'flex';
+    if (epiBtn) epiBtn.className = 'btn btn-secondary';
+    if (manBtn) manBtn.className = 'btn btn-primary';
+  }
+}
+
 function openUploadModal() {
   const modal = document.getElementById('uploadModal');
   if (modal) modal.classList.add('open');
@@ -394,5 +427,272 @@ function closeUploadModal() {
   if (modal) modal.classList.remove('open');
 }
 
-const uploadBtn = document.getElementById('openUploadModalBtn');
-if (uploadBtn) uploadBtn.addEventListener('click', openUploadModal);
+async function scanEpi2meDirectory() {
+  const dirInput = document.getElementById('epi2meDirInput');
+  const resBox = document.getElementById('epi2meScanResult');
+  const codeInput = document.getElementById('epi2meCaseCode');
+  const sampleDir = dirInput ? dirInput.value.trim() : '';
+  if (!sampleDir) {
+    showToast('Please enter an EPI2ME wf-human-variation directory path', 'warning');
+    return;
+  }
+  if (resBox) {
+    resBox.style.display = 'block';
+    resBox.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Scanning EPI2ME directory...';
+  }
+  try {
+    const res = await fetch('/api/cases/scan_epi2me', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ sample_dir: sampleDir })
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      if (resBox) resBox.innerHTML = `<span style="color: #ef4444;"><i class="fa-solid fa-circle-xmark"></i> ${data.message || 'Directory scan failed'}</span>`;
+      return;
+    }
+    if (codeInput && !codeInput.value.trim() && data.suggested_case_code) {
+      codeInput.value = data.suggested_case_code;
+    }
+    const f = data.files || {};
+    const items = [
+      ['Stats QC', f.stats_file],
+      ['SNVs (Clair3)', f.snv_vcf || f.snv_clinvar_vcf],
+      ['SVs (Sniffles2)', f.sv_vcf],
+      ['CNVs (Spectre)', f.cnv_vcf],
+      ['STRs (Straglr)', f.str_vcf],
+      ['5mC bedMethyl', f.methylation_bed],
+      ['5mC BigWig', f.methylation_bw],
+      ['Alignments', f.cram || f.bam],
+      ['Local Ref FASTA', f.reference_fasta]
+    ];
+    if (resBox) {
+      resBox.innerHTML = `
+        <div style="font-weight: 700; color: #10b981; margin-bottom: 0.35rem;">
+          <i class="fa-solid fa-circle-check"></i> Detected EPI2ME Artifacts (Case: ${data.suggested_case_code})
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.25rem 0.75rem;">
+          ${items.map(([label, val]) => `
+            <div>
+              <span style="color: #94a3b8;">${label}:</span>
+              <span style="color: ${val ? '#38bdf8' : '#64748b'}; font-family: monospace;">${val || 'not found'}</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+  } catch (err) {
+    if (resBox) resBox.innerHTML = `<span style="color: #ef4444;">Scan error: ${err.message}</span>`;
+  }
+}
+
+async function handleIngestSubmit() {
+  const submitBtn = document.getElementById('submitIngestBtn');
+  if (submitBtn) {
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Ingesting...';
+  }
+
+  try {
+    if (activeIngestMode === 'epi2me') {
+      const sampleDir = (document.getElementById('epi2meDirInput')?.value || '').trim();
+      const caseCode = (document.getElementById('epi2meCaseCode')?.value || '').trim();
+      const patientName = (document.getElementById('epi2mePatientName')?.value || '').trim();
+      const indication = (document.getElementById('epi2meIndication')?.value || '').trim();
+      if (!sampleDir) {
+        showToast('Please enter the EPI2ME output directory path', 'warning');
+        return;
+      }
+
+      const res = await fetch('/api/cases/import_epi2me', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sample_dir: sampleDir,
+          case_code: caseCode,
+          patient_name: patientName,
+          indication: indication
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.message || 'EPI2ME import failed', 'error');
+        return;
+      }
+
+      showToast(data.message || 'EPI2ME case imported successfully', 'success');
+      closeUploadModal();
+      await loadCases();
+      const select = document.getElementById('activeCaseSelect');
+      if (select && data.case_id) {
+        select.value = String(data.case_id);
+        select.dispatchEvent(new Event('change'));
+      }
+    } else {
+      const caseIdStr = (document.getElementById('newCaseId')?.value || '').trim();
+      if (!caseIdStr) {
+        showToast('Case / Sample ID is required', 'warning');
+        return;
+      }
+      const createRes = await fetch('/api/cases', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          case_id: caseIdStr,
+          patient_name: `Patient ${caseIdStr}`,
+          sample_name: caseIdStr,
+          indication: `Manual ONT Upload (${document.getElementById('newInstrument')?.value || 'PromethION'})`
+        })
+      });
+      const createData = await createRes.json();
+      if (!createRes.ok) {
+        showToast(createData.message || 'Failed to create case', 'error');
+        return;
+      }
+      const newCaseId = createData.case_id;
+
+      const uploads = [
+        ['snv_vcf', document.getElementById('vcfSnvFile')?.files?.[0]],
+        ['sv_vcf', document.getElementById('vcfSvFile')?.files?.[0]],
+        ['bedmethyl', document.getElementById('bedMethFile')?.files?.[0]]
+      ];
+      for (const [ftype, fileObj] of uploads) {
+        if (!fileObj) continue;
+        const fd = new FormData();
+        fd.append('file_type', ftype);
+        fd.append('file', fileObj);
+        const upRes = await fetch(`/api/cases/${newCaseId}/upload`, { method: 'POST', body: fd });
+        const upData = await upRes.json();
+        if (!upRes.ok) {
+          showToast(`Upload failed for ${ftype}: ${upData.message || 'error'}`, 'error');
+        }
+      }
+
+      showToast(`Case '${caseIdStr}' ingested successfully`, 'success');
+      closeUploadModal();
+      await loadCases();
+      const select = document.getElementById('activeCaseSelect');
+      if (select && newCaseId) {
+        select.value = String(newCaseId);
+        select.dispatchEvent(new Event('change'));
+      }
+    }
+  } catch (err) {
+    showToast(`Ingestion error: ${err.message}`, 'error');
+  } finally {
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.innerHTML = '<i class="fa-solid fa-cloud-arrow-up"></i> Process &amp; Ingest Case';
+    }
+  }
+}
+
+function setupSidebarResizer() {
+  const sidebar = document.getElementById('appSidebar');
+  const resizer = document.getElementById('sidebarResizer');
+  const collapseToggle = document.getElementById('sidebarCollapseToggle');
+  if (!sidebar || !resizer) return;
+
+  const COLLAPSED_WIDTH = 72;
+  const COLLAPSE_THRESHOLD = 150;
+  const MIN_EXPANDED_WIDTH = 180;
+  const DEFAULT_WIDTH = 250;
+  const MAX_WIDTH = 440;
+
+  let isDragging = false;
+  let startX = 0;
+  let startWidth = DEFAULT_WIDTH;
+  let lastExpandedWidth = DEFAULT_WIDTH;
+
+  function applyWidth(width, animate = false) {
+    if (animate) {
+      sidebar.classList.add('animate-resize');
+      setTimeout(() => sidebar.classList.remove('animate-resize'), 220);
+    }
+
+    if (width <= COLLAPSE_THRESHOLD) {
+      sidebar.classList.add('sidebar-collapsed');
+      sidebar.style.width = `${COLLAPSED_WIDTH}px`;
+      sidebar.style.minWidth = `${COLLAPSED_WIDTH}px`;
+      sidebar.style.maxWidth = `${COLLAPSED_WIDTH}px`;
+      localStorage.setItem('variant_explorer_sidebar_collapsed', 'true');
+      if (collapseToggle) collapseToggle.setAttribute('title', 'Expand Menu (Ctrl+B)');
+    } else {
+      sidebar.classList.remove('sidebar-collapsed');
+      const clamped = Math.min(MAX_WIDTH, Math.max(MIN_EXPANDED_WIDTH, width));
+      sidebar.style.width = `${clamped}px`;
+      sidebar.style.minWidth = `${clamped}px`;
+      sidebar.style.maxWidth = `${clamped}px`;
+      lastExpandedWidth = clamped;
+      localStorage.setItem('variant_explorer_sidebar_width', String(clamped));
+      localStorage.setItem('variant_explorer_sidebar_collapsed', 'false');
+      if (collapseToggle) collapseToggle.setAttribute('title', 'Collapse Menu (Ctrl+B)');
+    }
+    window.dispatchEvent(new Event('resize'));
+  }
+
+  function toggleCollapse() {
+    if (sidebar.classList.contains('sidebar-collapsed')) {
+      applyWidth(lastExpandedWidth || DEFAULT_WIDTH, true);
+    } else {
+      applyWidth(COLLAPSED_WIDTH, true);
+    }
+  }
+
+  // Restore saved state
+  const savedCollapsed = localStorage.getItem('variant_explorer_sidebar_collapsed') === 'true';
+  const savedWidth = parseInt(localStorage.getItem('variant_explorer_sidebar_width') || '', 10);
+  if (!isNaN(savedWidth) && savedWidth >= MIN_EXPANDED_WIDTH && savedWidth <= MAX_WIDTH) {
+    lastExpandedWidth = savedWidth;
+  }
+  if (savedCollapsed) {
+    applyWidth(COLLAPSED_WIDTH, false);
+  } else {
+    applyWidth(lastExpandedWidth, false);
+  }
+
+  resizer.addEventListener('mousedown', (e) => {
+    e.preventDefault();
+    isDragging = true;
+    startX = e.clientX;
+    startWidth = sidebar.getBoundingClientRect().width;
+    resizer.classList.add('is-dragging');
+    document.body.classList.add('is-resizing-sidebar');
+  });
+
+  window.addEventListener('mousemove', (e) => {
+    if (!isDragging) return;
+    applyWidth(startWidth + (e.clientX - startX), false);
+  });
+
+  window.addEventListener('mouseup', () => {
+    if (isDragging) {
+      isDragging = false;
+      resizer.classList.remove('is-dragging');
+      document.body.classList.remove('is-resizing-sidebar');
+    }
+  });
+
+  resizer.addEventListener('dblclick', toggleCollapse);
+  if (collapseToggle) collapseToggle.addEventListener('click', toggleCollapse);
+
+  window.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+      e.preventDefault();
+      toggleCollapse();
+    }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+  setupSidebarResizer();
+
+  const uploadBtn = document.getElementById('openUploadModalBtn');
+  if (uploadBtn) uploadBtn.addEventListener('click', openUploadModal);
+
+  const scanBtn = document.getElementById('scanEpi2meDirBtn');
+  if (scanBtn) scanBtn.addEventListener('click', scanEpi2meDirectory);
+
+  const submitBtn = document.getElementById('submitIngestBtn');
+  if (submitBtn) submitBtn.addEventListener('click', handleIngestSubmit);
+});
