@@ -1,0 +1,57 @@
+gene	pathology	clinical_motifs	num_allele_pathogenic	max_normal_n	min_pathogenic_n	clinical_motifs_revcomp	clinical_motifs_len
+RFC1	Cerebellar ataxia, neuropathy, and vestibular areflexia syndrome (CANVAS)	AAGGG	2	15	250	CCCTT	5
+FXN	Friedreich ataxia (FRDA)	GAA	2	43	66	TTC	3
+ATN1	Dentatorubral-pallidoluysian atrophy (DRPLA)	CAG	1	35	48	CTG	3
+ATXN1	Spinocerebellar ataxia (SCA1)	CAG	1	35	39	CTG	3
+ATXN10	Spinocerebellar ataxia (SCA10)	ATTCT/ATTGT	1	32	800	AGAAT/ACAAT	5
+ATXN2	Spinocerebellar ataxia (SCA2)	CAG	1	31	33	CTG	3
+ATXN3	Spinocerebellar ataxia (SCA3)	CAG	1	44	60	CTG	3
+ATXN7	Spinocerebellar ataxia (SCA7)	CAG	1	33	37	CTG	3
+ATXN8OS	Spinocerebellar ataxia (SCA8)	CAG/CTG	1	50	54	CTG/CAG	3
+BEAN1	Spinocerebellar ataxia (SCA31)	TGGAA	1	26	111	TTCCA	5
+CACNA1A	Spinocerebellar ataxia (SCA6)	CAG	1	18	20	CTG	3
+DAB1	Spinocerebellar ataxia (SCA37)	ATTTC	1	0	31	GAAAT	5
+FGF14	Spinocerebellar ataxia (SCA27)	GAA	1	249	301	TTC	3
+NOP56	Spinocerebellar ataxia (SCA36)	GGCCTG	1	14	650	CAGGCC	6
+TBP	Spinocerebellar ataxia (SCA17)	CAG/CAA	1	40	49	CTG/TTG	3
+ZFHX3	Spinocerebellar ataxia (SCA4)	GGC	1	31	42	GCC	3
+PPP2R2B	Spinocerebellar ataxia (SCA12)	CAG	1	35	43	CTG	3
+AR	Spinal and bulbar muscular atrophy (SBMA)	CAG	1	34	38	CTG	3
+CNBP	Myotonic dystrophy 2 (DM2)	CCTG/CAGG	1	54	75	CAGG/CCTG	4
+DMPK	Myotonic dystrophy 1 (DM1)	CTG	1	34	50	CAG	3
+PABPN1	Oculopharyngeal muscular dystrophy (OPMD)	GCG	1	10	11	CGC	3
+LRP12	Oculopharyngodistal myopathy (OPDM1)	CGG	1	49	61	CCG	3
+GIPC1	Oculopharyngodistal myopathy (OPDM2)	CGG	1	32	97	CCG	3
+NOTCH2NLC	Oculopharyngodistal myopathy (OPDM3), Neuronal intranuclear inclusion disease (NIID)	CGG	1	41	60	CCG	3
+RILPL1	Oculopharyngodistal myopathy (OPDM4)	CGG	1	40	101	CCG	3
+ABCD3	Oculopharyngodistal myopathy (OPDM5)	CCG	1	30	118	CGG	3
+AFF2	Fragile X syndrome, FRAXE type (FRAXE)	CCG	1	60	201	CGG	3
+FMR1	Fragile-X disease (FXS)	CGG	1	54	201	CCG	3
+C9orf72	Frontotemporal dementia (FTD), amyotrophic lateral sclerosis (ALS)	GGGGCC	1	24	61	GGCCCC	6
+HTT	Huntington disease (HD)	CAG	1	35	40	CTG	3
+JPH3	Huntington's disease-like type2 (HDL2)	CAG	1	28	40	CTG	3
+PHOX2B	Congenital central hypoventilation syndrome (CCHS)	GCN	1	20	24	NGC	3
+PRNP	Creutzfeldt-Jakob disease (CJD)	CCTCATGGTGGTGGCTGGGGGCAG	1	5	6	CTGCCCCCAGCCACCACCATGAGG	24
+TCF4	Fuchs endothelial corneal dystrophy 3 (FECD3)	CTG/CAG	1	39	50	CAG/CTG	3
+AFF3	Intellectual disability associated with fragile site FRA2A	GCC/CGG	1	38	61	GGC/CCG	3
+HOXD13	Syndactyly (SD5)	GCG	1	21	22	CGC	3
+SAMD12	Familial Adult Myoclonic Epilepsy type 1 (FAME)	ATTTC	1	0	10	GAAAT	5
+CSTB	Progressive Myoclonic Epilepsy Type 1 (EPM1)	CCCCGCCCCGCG	1	12	30	CGCGGGGCGGGG	12
+NUTM2B-AS1	Oculopharyngeal myopathy with leukoencephalopathy 1	CGG/CCG	1	16	40	CCG/CGG	3
+FOXL2	Blepharophimosis, epicanthus inversus, and ptosis, types 1 and 2	GCN	1	14	19	NGC	3
+RUNX2	Cleidocranial dysplasia	GCN	1	17	27	NGC	3
+XYLT1	Desbuquois dysplasia 2	CGG	1	20	120	CCG	3
+TAF1	Dystonia-Parkinsonism, X-linked	CCCTCT	1	NA	30	AGAGGG	6
+GLS	Global developmental delay, progressive ataxia, and elevated glutamine	GCA	1	16	680	TGC	3
+HOXA13	Hand-foot-genital syndrome	CAG	1	28	41	CTG	3
+ZIC2	Holoprosencephaly 5	GCN	1	15	25	NGC	3
+SOX3	Intellectual developmental disorder, X-linked	GCN	1	15	26	NGC	3
+THAP11	Spinocerebellar ataxia 51	CAG	1	34	45	CTG	3
+PLIN4	Myopathy with Rimmed Ubiquitin-positive autophagic vacuolation	NA	1	31	40	NA	3
+VWA1	Neuronopathy, distal hereditary motor, autosomal recessive 7	NA	1	2	3	NA	3
+TNRC6A	Epilepsy, familial adult myoclonic, 6	ATTTT	1	NA	NA	AAAAT	5
+RAPGEF2	Epilepsy, familial adult myoclonic, 7	ATTTT	1	NA	NA	AAAAT	5
+YEATS2	Epilepsy, myoclonic, familial adult, 4	ATTTT	1	400	NA	AAAAT	5
+ARX	Developmental and epileptic encephalopathy 1	GCN	1	16	23	NGC	3
+STARD7	Epilepsy, familial adult myoclonic, 2	ATTTT	1	20	661	AAAAT	5
+MARCHF6	Epilepsy, familial adult myoclonic, 3	ATTTT	1	30	660	AAAAT	5

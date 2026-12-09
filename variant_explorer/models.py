@@ -49,6 +49,13 @@ def init_db(db_path: Optional[str] = None):
             n50 INTEGER DEFAULT 0,
             q_score REAL DEFAULT 0.0,
             ti_tv_ratio REAL DEFAULT 0.0,
+            yield_gb REAL DEFAULT 0.0,
+            mapped_reads_pct REAL DEFAULT 0.0,
+            median_read_length INTEGER DEFAULT 0,
+            snv_count INTEGER DEFAULT 0,
+            indel_count INTEGER DEFAULT 0,
+            sv_count INTEGER DEFAULT 0,
+            karyotype TEXT DEFAULT 'XY',
             notes TEXT,
             status TEXT DEFAULT 'Ready',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
@@ -90,6 +97,8 @@ def init_db(db_path: Optional[str] = None):
             somatic_tier TEXT,
             is_actionable INTEGER DEFAULT 0,
             review_status TEXT DEFAULT 'Unreviewed',
+            disease_name TEXT,
+            rsid TEXT,
             tags TEXT,
             notes TEXT,
             FOREIGN KEY (case_id) REFERENCES cases (id) ON DELETE CASCADE
@@ -288,7 +297,27 @@ def init_db(db_path: Optional[str] = None):
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_meth_case_gene ON methylation_regions (case_id, gene_symbol)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_meth_case_status ON methylation_regions (case_id, status)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_panel_code ON gene_panels (code)")
-    cursor.execute("CREATE INDEX IF NOT EXISTS idx_panel_version ON gene_panel_versions (panel_id, is_active)")
+    # Safe schema migration for EPI2ME pipeline fields
+    existing_case_cols = {row[1] for row in cursor.execute("PRAGMA table_info(cases)").fetchall()}
+    for col, col_type in [
+        ("yield_gb", "REAL DEFAULT 0.0"),
+        ("mapped_reads_pct", "REAL DEFAULT 0.0"),
+        ("median_read_length", "INTEGER DEFAULT 0"),
+        ("snv_count", "INTEGER DEFAULT 0"),
+        ("indel_count", "INTEGER DEFAULT 0"),
+        ("sv_count", "INTEGER DEFAULT 0"),
+        ("karyotype", "TEXT DEFAULT 'XY'"),
+    ]:
+        if col not in existing_case_cols:
+            cursor.execute(f"ALTER TABLE cases ADD COLUMN {col} {col_type}")
+
+    existing_snv_cols = {row[1] for row in cursor.execute("PRAGMA table_info(variants_snv)").fetchall()}
+    for col, col_type in [
+        ("disease_name", "TEXT"),
+        ("rsid", "TEXT"),
+    ]:
+        if col not in existing_snv_cols:
+            cursor.execute(f"ALTER TABLE variants_snv ADD COLUMN {col} {col_type}")
 
     seed_default_gene_panels(conn)
 
@@ -397,26 +426,6 @@ def seed_default_gene_panels(conn: sqlite3.Connection):
                 INSERT INTO gene_panel_versions (panel_id, version_str, gene_list_json, gene_count, changelog, is_active)
                 VALUES (?, ?, ?, ?, ?, 1)
             """, (panel_id, p["version"], genes_json, len(p["genes"]), p["changelog"]))
-
-    # Seed HG002 sample files if case HG002-GIAB-ONT-R10 exists
-    cursor.execute("SELECT id FROM cases WHERE case_id = 'HG002-GIAB-ONT-R10'")
-    hg002_case = cursor.fetchone()
-    if hg002_case:
-        hg002_id = hg002_case["id"]
-        cursor.execute("SELECT COUNT(*) FROM sample_files WHERE case_id = ?", (hg002_id,))
-        if cursor.fetchone()[0] == 0:
-            hg002_files = [
-                ("bam", "data_store/samples/HG002/HG002_phased.bam", "data_store/samples/HG002/HG002_phased.bam.bai"),
-                ("coverage_bedgraph", "data_store/samples/HG002/HG002_coverage.bedgraph.gz", "data_store/samples/HG002/HG002_coverage.bedgraph.gz.tbi"),
-                ("snv_vcf", "data_store/samples/HG002/HG002_CMRG_smallvar.vcf.gz", "data_store/samples/HG002/HG002_CMRG_smallvar.vcf.gz.tbi"),
-                ("sv_vcf", "data_store/samples/HG002/HG002_CMRG_SV.vcf.gz", "data_store/samples/HG002/HG002_CMRG_SV.vcf.gz.tbi"),
-                ("methylation_bed", "data_store/samples/HG002/hg002_methylation.bed.gz", "data_store/samples/HG002/hg002_methylation.bed.gz.tbi")
-            ]
-            for ftype, fpath, ipath in hg002_files:
-                cursor.execute("""
-                    INSERT INTO sample_files (case_id, sample_name, analysis_type, assembly, file_type, file_path, index_path)
-                    VALUES (?, 'HG002', 'CMRG_Benchmark', 'GRCh38', ?, ?, ?)
-                """, (hg002_id, ftype, fpath, ipath))
 
     conn.commit()
 

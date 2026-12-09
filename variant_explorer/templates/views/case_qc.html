@@ -21,8 +21,8 @@
         <span class="drawer-kv-value" id="qcFlowcell">-</span>
         <span class="drawer-kv-label">Basecaller:</span>
         <span class="drawer-kv-value" id="qcBasecaller">-</span>
-        <span class="drawer-kv-label">Basecaller Model:</span>
-        <span class="drawer-kv-value">dna_r10.4.1_e8.2_400bps_sup@v4.2.0</span>
+        <span class="drawer-kv-label">Pipeline:</span>
+        <span class="drawer-kv-value" id="qcPipeline">EPI2ME wf-human-variation</span>
       </div>
     </div>
 
@@ -30,29 +30,29 @@
     <div class="filter-card">
       <h4 class="drawer-section-title"><i class="fa-solid fa-gauge-high"></i> Yield & Depth</h4>
       <div class="drawer-kv-grid" style="margin-top: 0.5rem;">
-        <span class="drawer-kv-label">Total Bases:</span>
+        <span class="drawer-kv-label">Total Yield:</span>
         <span class="drawer-kv-value" id="qcTotalBases">-</span>
-        <span class="drawer-kv-label">Mean Depth:</span>
+        <span class="drawer-kv-label">Mean Coverage:</span>
         <span class="drawer-kv-value" id="qcMeanDepth">-</span>
-        <span class="drawer-kv-label">Read N50:</span>
+        <span class="drawer-kv-label">Read Length N50:</span>
         <span class="drawer-kv-value" id="qcReadN50">-</span>
         <span class="drawer-kv-label">Mean Q-Score:</span>
-        <span class="drawer-kv-value" id="qcMeanQScore">Q21.8 (HiFi equivalent)</span>
+        <span class="drawer-kv-value" id="qcMeanQScore">-</span>
       </div>
     </div>
 
     <!-- Card 3 -->
     <div class="filter-card">
-      <h4 class="drawer-section-title"><i class="fa-solid fa-code-fork"></i> Variant Callset QC</h4>
+      <h4 class="drawer-section-title"><i class="fa-solid fa-code-fork"></i> Multi-Modal Variant Callsets</h4>
       <div class="drawer-kv-grid" style="margin-top: 0.5rem;">
         <span class="drawer-kv-label">Ti/Tv Ratio:</span>
         <span class="drawer-kv-value" id="qcTitv">-</span>
         <span class="drawer-kv-label">Small Variants:</span>
         <span class="drawer-kv-value" id="qcSnvTotal">-</span>
-        <span class="drawer-kv-label">Structural Variants:</span>
+        <span class="drawer-kv-label">Structural / CNV:</span>
         <span class="drawer-kv-value" id="qcSvTotal">-</span>
-        <span class="drawer-kv-label">Methylation Regions:</span>
-        <span class="drawer-kv-value" id="qcMethTotal">-</span>
+        <span class="drawer-kv-label">STR Expansion Loci:</span>
+        <span class="drawer-kv-value" id="qcStrTotal">29 loci (Straglr)</span>
       </div>
     </div>
   </div>
@@ -65,11 +65,11 @@
         <span class="drawer-kv-label">Phasing Status:</span>
         <span class="drawer-kv-value" style="color: #10b981; font-weight: 700;"><i class="fa-solid fa-circle-check"></i> High-Continuity Phased</span>
         <span class="drawer-kv-label">Phasing Engine:</span>
-        <span class="drawer-kv-value">Clair3 + WhatsHap v2.3</span>
-        <span class="drawer-kv-label">Diploid Phase Rate:</span>
-        <span class="drawer-kv-value" id="qcPhasedRate">> 98.5% Heterozygous SNVs</span>
-        <span class="drawer-kv-label">Phase Block Format:</span>
-        <span class="drawer-kv-value">ONT Physical PS Haplotype Blocks</span>
+        <span class="drawer-kv-value">LongPhase v1.7.3</span>
+        <span class="drawer-kv-label">Karyotype (CNV/Depth):</span>
+        <span class="drawer-kv-value" id="qcKaryotype" style="font-weight: 700; color: var(--primary-navy);">-</span>
+        <span class="drawer-kv-label">Mapping Efficiency:</span>
+        <span class="drawer-kv-value" id="qcMappedRate">99.88% (minimap2)</span>
       </div>
     </div>
 

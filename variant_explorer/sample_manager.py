@@ -213,13 +213,25 @@ def get_case_summary(case_id: int, db_conn: Optional[sqlite3.Connection] = None)
     """, (case_id,))
     meth_stats = dict(cursor.fetchone())
 
+    # Tandem Repeats Stats
+    cursor.execute("""
+        SELECT 
+            COUNT(*) as total_repeats,
+            SUM(CASE WHEN clinical_significance LIKE '%Pathogenic%' THEN 1 ELSE 0 END) as pathogenic_repeats,
+            SUM(CASE WHEN clinical_significance LIKE '%Premutation%' OR clinical_significance LIKE '%Intermediate%' THEN 1 ELSE 0 END) as premutation_repeats
+        FROM tandem_repeats WHERE case_id = ?
+    """, (case_id,))
+    repeats_row = cursor.fetchone()
+    repeats_stats = dict(repeats_row) if repeats_row else {"total_repeats": 0, "pathogenic_repeats": 0, "premutation_repeats": 0}
+
     if close_at_end: db_conn.close()
 
     return {
         "case": case_dict,
         "snv_metrics": snv_stats,
         "sv_metrics": sv_stats,
-        "methylation_metrics": meth_stats
+        "methylation_metrics": meth_stats,
+        "repeats_metrics": repeats_stats
     }
 
 

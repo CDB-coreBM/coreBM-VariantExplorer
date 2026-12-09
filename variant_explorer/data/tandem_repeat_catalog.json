@@ -1,432 +1,1302 @@
 {
-  "version": "1.0.0",
-  "description": "Standard Clinical Tandem Repeat (STR) Catalog for TRGT / Straglr / ExpansionHunter",
+  "version": "2.0.0",
+  "description": "Standard Clinical Tandem Repeat (STR) 56-Gene Diagnostic Catalog",
+  "count": 56,
   "loci": [
     {
-      "id": "ATXN3",
-      "gene_symbol": "ATXN3",
-      "disease": "Spinocerebellar Ataxia Type 3 (Machado-Joseph)",
-      "motif": "CAG",
-      "chrom": "chr14",
-      "start": 92072935,
-      "end": 92073004,
-      "normal_max": 44,
-      "intermediate_max": 59,
-      "reduced_penetrance_max": 59,
-      "pathogenic_min": 60,
-      "inheritance": "Autosomal Dominant",
-      "default_alleles": [
-        21,
-        24
+      "gene": "RFC1",
+      "gene_symbol": "RFC1",
+      "id": "RFC1",
+      "pathology": "Cerebellar ataxia, neuropathy, and vestibular areflexia syndrome (CANVAS)",
+      "disease": "Cerebellar ataxia, neuropathy, and vestibular areflexia syndrome (CANVAS)",
+      "clinical_motifs": [
+        "AAGGG"
       ],
-      "display_order": 1,
-      "benchmark_profile": {
-        "norm_mean": 21,
-        "norm_sd": 3.0,
-        "pre_rates": [
-          50
-        ],
-        "exp_rates": [
-          68
-        ]
-      }
-    },
-    {
-      "id": "FXN",
-      "gene_symbol": "FXN",
-      "disease": "Friedreich Ataxia",
-      "motif": "GAA",
-      "chrom": "chr9",
-      "start": 71653150,
-      "end": 71653220,
-      "normal_max": 33,
-      "intermediate_max": 65,
-      "reduced_penetrance_max": 65,
-      "pathogenic_min": 66,
+      "clinical_motifs_str": "AAGGG",
+      "motif": "AAGGG",
+      "motif_len": 5,
+      "clinical_motifs_revcomp": "CCCTT",
+      "num_allele_pathogenic": 2,
       "inheritance": "Autosomal Recessive",
-      "default_alleles": [
-        11,
-        14
-      ],
-      "display_order": 2,
-      "benchmark_profile": {
-        "norm_mean": 13,
-        "norm_sd": 3.0,
-        "pre_rates": [
-          45,
-          62
-        ],
-        "exp_rates": [
-          80,
-          85,
-          95,
-          105,
-          110,
-          140,
-          155,
-          160,
-          175,
-          185,
-          195
-        ]
-      }
+      "max_normal_n": 15,
+      "min_pathogenic_n": 250,
+      "normal_max": 15,
+      "intermediate_max": 132,
+      "reduced_penetrance_max": 132,
+      "pathogenic_min": 250,
+      "display_order": 1
     },
     {
-      "id": "ATN1",
+      "gene": "FXN",
+      "gene_symbol": "FXN",
+      "id": "FXN",
+      "pathology": "Friedreich ataxia (FRDA)",
+      "disease": "Friedreich ataxia (FRDA)",
+      "clinical_motifs": [
+        "GAA"
+      ],
+      "clinical_motifs_str": "GAA",
+      "motif": "GAA",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "TTC",
+      "num_allele_pathogenic": 2,
+      "inheritance": "Autosomal Recessive",
+      "max_normal_n": 43,
+      "min_pathogenic_n": 66,
+      "normal_max": 43,
+      "intermediate_max": 54,
+      "reduced_penetrance_max": 54,
+      "pathogenic_min": 66,
+      "display_order": 2
+    },
+    {
+      "gene": "ATN1",
       "gene_symbol": "ATN1",
-      "disease": "Dentatorubral-pallidoluysian Atrophy (DRPLA)",
-      "motif": "CAG",
-      "chrom": "chr12",
-      "start": 6936717,
-      "end": 6936774,
-      "normal_max": 35,
-      "intermediate_max": 47,
-      "reduced_penetrance_max": 47,
-      "pathogenic_min": 48,
-      "inheritance": "Autosomal Dominant",
-      "default_alleles": [
-        15,
-        17
+      "id": "ATN1",
+      "pathology": "Dentatorubral-pallidoluysian atrophy (DRPLA)",
+      "disease": "Dentatorubral-pallidoluysian atrophy (DRPLA)",
+      "clinical_motifs": [
+        "CAG"
       ],
-      "display_order": 3,
-      "benchmark_profile": {
-        "norm_mean": 17,
-        "norm_sd": 3.0,
-        "pre_rates": [],
-        "exp_rates": [
-          58,
-          62
-        ]
-      }
+      "clinical_motifs_str": "CAG",
+      "motif": "CAG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CTG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 35,
+      "min_pathogenic_n": 48,
+      "normal_max": 35,
+      "intermediate_max": 41,
+      "reduced_penetrance_max": 41,
+      "pathogenic_min": 48,
+      "display_order": 3
     },
     {
-      "id": "AR",
-      "gene_symbol": "AR",
-      "disease": "Spinal and Bulbar Muscular Atrophy (Kennedy Disease)",
+      "gene": "ATXN1",
+      "gene_symbol": "ATXN1",
+      "id": "ATXN1",
+      "pathology": "Spinocerebellar ataxia (SCA1)",
+      "disease": "Spinocerebellar ataxia (SCA1)",
+      "clinical_motifs": [
+        "CAG"
+      ],
+      "clinical_motifs_str": "CAG",
       "motif": "CAG",
-      "chrom": "chrX",
-      "start": 67545317,
-      "end": 67545385,
-      "normal_max": 36,
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CTG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 35,
+      "min_pathogenic_n": 39,
+      "normal_max": 35,
       "intermediate_max": 37,
       "reduced_penetrance_max": 37,
-      "pathogenic_min": 38,
-      "inheritance": "X-linked Recessive",
-      "default_alleles": [
-        21,
-        22
-      ],
-      "display_order": 4,
-      "benchmark_profile": {
-        "norm_mean": 22,
-        "norm_sd": 3.0,
-        "pre_rates": [],
-        "exp_rates": [
-          45
-        ]
-      }
+      "pathogenic_min": 39,
+      "display_order": 4
     },
     {
-      "id": "DMPK",
-      "gene_symbol": "DMPK",
-      "disease": "Myotonic Dystrophy Type 1",
-      "motif": "CTG",
-      "chrom": "chr19",
-      "start": 45770200,
-      "end": 45770280,
-      "normal_max": 37,
-      "intermediate_max": 49,
-      "reduced_penetrance_max": 49,
-      "pathogenic_min": 50,
-      "inheritance": "Autosomal Dominant",
-      "default_alleles": [
-        12,
-        15
+      "gene": "ATXN10",
+      "gene_symbol": "ATXN10",
+      "id": "ATXN10",
+      "pathology": "Spinocerebellar ataxia (SCA10)",
+      "disease": "Spinocerebellar ataxia (SCA10)",
+      "clinical_motifs": [
+        "ATTCT",
+        "ATTGT"
       ],
-      "display_order": 5,
-      "benchmark_profile": {
-        "norm_mean": 14,
-        "norm_sd": 3.0,
-        "pre_rates": [],
-        "exp_rates": [
-          70,
-          105,
-          110,
-          120,
-          125,
-          130,
-          135,
-          138,
-          140
-        ]
-      }
+      "clinical_motifs_str": "ATTCT/ATTGT",
+      "motif": "ATTCT",
+      "motif_len": 5,
+      "clinical_motifs_revcomp": "AGAAT/ACAAT",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 32,
+      "min_pathogenic_n": 800,
+      "normal_max": 32,
+      "intermediate_max": 416,
+      "reduced_penetrance_max": 416,
+      "pathogenic_min": 800,
+      "display_order": 5
     },
     {
-      "id": "HTT",
-      "gene_symbol": "HTT",
-      "disease": "Huntington Disease",
-      "motif": "CAG",
-      "chrom": "chr4",
-      "start": 3074876,
-      "end": 3074933,
-      "normal_max": 26,
-      "intermediate_max": 35,
-      "reduced_penetrance_max": 39,
-      "pathogenic_min": 40,
-      "inheritance": "Autosomal Dominant",
-      "default_alleles": [
-        18,
-        19
-      ],
-      "display_order": 6,
-      "benchmark_profile": {
-        "norm_mean": 18,
-        "norm_sd": 2.5,
-        "pre_rates": [],
-        "exp_rates": [
-          44,
-          48,
-          52,
-          53,
-          55,
-          75,
-          78
-        ]
-      }
-    },
-    {
-      "id": "FMR1",
-      "gene_symbol": "FMR1",
-      "disease": "Fragile X Syndrome / FXTAS",
-      "motif": "CGG",
-      "chrom": "chrX",
-      "start": 147912050,
-      "end": 147912110,
-      "normal_max": 44,
-      "intermediate_max": 54,
-      "reduced_penetrance_max": 200,
-      "pathogenic_min": 200,
-      "inheritance": "X-linked Dominant",
-      "default_alleles": [
-        29,
-        31
-      ],
-      "display_order": 7,
-      "benchmark_profile": {
-        "norm_mean": 30,
-        "norm_sd": 5.0,
-        "pre_rates": [
-          60,
-          65,
-          70,
-          75,
-          78,
-          80,
-          82,
-          85
-        ],
-        "exp_rates": [
-          108,
-          125
-        ]
-      }
-    },
-    {
-      "id": "ATXN1",
-      "gene_symbol": "ATXN1",
-      "disease": "Spinocerebellar Ataxia Type 1 (SCA1)",
-      "motif": "CAG",
-      "chrom": "chr6",
-      "start": 16327630,
-      "end": 16327710,
-      "normal_max": 35,
-      "intermediate_max": 38,
-      "reduced_penetrance_max": 43,
-      "pathogenic_min": 44,
-      "inheritance": "Autosomal Dominant",
-      "default_alleles": [
-        28,
-        29
-      ],
-      "display_order": 8,
-      "benchmark_profile": {
-        "norm_mean": 29,
-        "norm_sd": 2.5,
-        "pre_rates": [],
-        "exp_rates": [
-          47,
-          56
-        ]
-      }
-    },
-    {
-      "id": "ATXN2",
+      "gene": "ATXN2",
       "gene_symbol": "ATXN2",
-      "disease": "Spinocerebellar Ataxia Type 2 (SCA2)",
-      "motif": "CAG",
-      "chrom": "chr12",
-      "start": 111598950,
-      "end": 111599020,
-      "normal_max": 31,
-      "intermediate_max": 34,
-      "reduced_penetrance_max": 34,
-      "pathogenic_min": 35,
-      "inheritance": "Autosomal Dominant",
-      "default_alleles": [
-        22,
-        23
+      "id": "ATXN2",
+      "pathology": "Spinocerebellar ataxia (SCA2)",
+      "disease": "Spinocerebellar ataxia (SCA2)",
+      "clinical_motifs": [
+        "CAG"
       ],
-      "display_order": 9,
-      "benchmark_profile": {
-        "norm_mean": 22,
-        "norm_sd": 2.0,
-        "pre_rates": [
-          33
-        ],
-        "exp_rates": [
-          39,
-          43
-        ]
-      }
+      "clinical_motifs_str": "CAG",
+      "motif": "CAG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CTG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 31,
+      "min_pathogenic_n": 33,
+      "normal_max": 31,
+      "intermediate_max": 32,
+      "reduced_penetrance_max": 32,
+      "pathogenic_min": 33,
+      "display_order": 6
     },
     {
-      "id": "CACNA1A",
-      "gene_symbol": "CACNA1A",
-      "disease": "Spinocerebellar Ataxia Type 6 (SCA6)",
+      "gene": "ATXN3",
+      "gene_symbol": "ATXN3",
+      "id": "ATXN3",
+      "pathology": "Spinocerebellar ataxia (SCA3)",
+      "disease": "Spinocerebellar ataxia (SCA3)",
+      "clinical_motifs": [
+        "CAG"
+      ],
+      "clinical_motifs_str": "CAG",
       "motif": "CAG",
-      "chrom": "chr19",
-      "start": 13207858,
-      "end": 13207897,
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CTG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 44,
+      "min_pathogenic_n": 60,
+      "normal_max": 44,
+      "intermediate_max": 52,
+      "reduced_penetrance_max": 52,
+      "pathogenic_min": 60,
+      "display_order": 7
+    },
+    {
+      "gene": "ATXN7",
+      "gene_symbol": "ATXN7",
+      "id": "ATXN7",
+      "pathology": "Spinocerebellar ataxia (SCA7)",
+      "disease": "Spinocerebellar ataxia (SCA7)",
+      "clinical_motifs": [
+        "CAG"
+      ],
+      "clinical_motifs_str": "CAG",
+      "motif": "CAG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CTG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 33,
+      "min_pathogenic_n": 37,
+      "normal_max": 33,
+      "intermediate_max": 35,
+      "reduced_penetrance_max": 35,
+      "pathogenic_min": 37,
+      "display_order": 8
+    },
+    {
+      "gene": "ATXN8OS",
+      "gene_symbol": "ATXN8OS",
+      "id": "ATXN8OS",
+      "pathology": "Spinocerebellar ataxia (SCA8)",
+      "disease": "Spinocerebellar ataxia (SCA8)",
+      "clinical_motifs": [
+        "CAG",
+        "CTG"
+      ],
+      "clinical_motifs_str": "CAG/CTG",
+      "motif": "CAG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CTG/CAG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 50,
+      "min_pathogenic_n": 54,
+      "normal_max": 50,
+      "intermediate_max": 52,
+      "reduced_penetrance_max": 52,
+      "pathogenic_min": 54,
+      "display_order": 9
+    },
+    {
+      "gene": "BEAN1",
+      "gene_symbol": "BEAN1",
+      "id": "BEAN1",
+      "pathology": "Spinocerebellar ataxia (SCA31)",
+      "disease": "Spinocerebellar ataxia (SCA31)",
+      "clinical_motifs": [
+        "TGGAA"
+      ],
+      "clinical_motifs_str": "TGGAA",
+      "motif": "TGGAA",
+      "motif_len": 5,
+      "clinical_motifs_revcomp": "TTCCA",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 26,
+      "min_pathogenic_n": 111,
+      "normal_max": 26,
+      "intermediate_max": 68,
+      "reduced_penetrance_max": 68,
+      "pathogenic_min": 111,
+      "display_order": 10
+    },
+    {
+      "gene": "CACNA1A",
+      "gene_symbol": "CACNA1A",
+      "id": "CACNA1A",
+      "pathology": "Spinocerebellar ataxia (SCA6)",
+      "disease": "Spinocerebellar ataxia (SCA6)",
+      "clinical_motifs": [
+        "CAG"
+      ],
+      "clinical_motifs_str": "CAG",
+      "motif": "CAG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CTG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 18,
+      "min_pathogenic_n": 20,
       "normal_max": 18,
       "intermediate_max": 19,
       "reduced_penetrance_max": 19,
       "pathogenic_min": 20,
-      "inheritance": "Autosomal Dominant",
-      "default_alleles": [
-        11,
-        13
-      ],
-      "display_order": 10,
-      "benchmark_profile": {
-        "norm_mean": 11,
-        "norm_sd": 2.0,
-        "pre_rates": [],
-        "exp_rates": [
-          22,
-          25
-        ]
-      }
+      "display_order": 11
     },
     {
-      "id": "ATXN7",
-      "gene_symbol": "ATXN7",
-      "disease": "Spinocerebellar Ataxia Type 7 (SCA7)",
+      "gene": "DAB1",
+      "gene_symbol": "DAB1",
+      "id": "DAB1",
+      "pathology": "Spinocerebellar ataxia (SCA37)",
+      "disease": "Spinocerebellar ataxia (SCA37)",
+      "clinical_motifs": [
+        "ATTTC"
+      ],
+      "clinical_motifs_str": "ATTTC",
+      "motif": "ATTTC",
+      "motif_len": 5,
+      "clinical_motifs_revcomp": "GAAAT",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 0,
+      "min_pathogenic_n": 31,
+      "normal_max": 0,
+      "intermediate_max": 15,
+      "reduced_penetrance_max": 15,
+      "pathogenic_min": 31,
+      "display_order": 12
+    },
+    {
+      "gene": "FGF14",
+      "gene_symbol": "FGF14",
+      "id": "FGF14",
+      "pathology": "Spinocerebellar ataxia (SCA27)",
+      "disease": "Spinocerebellar ataxia (SCA27)",
+      "clinical_motifs": [
+        "GAA"
+      ],
+      "clinical_motifs_str": "GAA",
+      "motif": "GAA",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "TTC",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 249,
+      "min_pathogenic_n": 301,
+      "normal_max": 249,
+      "intermediate_max": 275,
+      "reduced_penetrance_max": 275,
+      "pathogenic_min": 301,
+      "display_order": 13
+    },
+    {
+      "gene": "NOP56",
+      "gene_symbol": "NOP56",
+      "id": "NOP56",
+      "pathology": "Spinocerebellar ataxia (SCA36)",
+      "disease": "Spinocerebellar ataxia (SCA36)",
+      "clinical_motifs": [
+        "GGCCTG"
+      ],
+      "clinical_motifs_str": "GGCCTG",
+      "motif": "GGCCTG",
+      "motif_len": 6,
+      "clinical_motifs_revcomp": "CAGGCC",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 14,
+      "min_pathogenic_n": 650,
+      "normal_max": 14,
+      "intermediate_max": 332,
+      "reduced_penetrance_max": 332,
+      "pathogenic_min": 650,
+      "display_order": 14
+    },
+    {
+      "gene": "TBP",
+      "gene_symbol": "TBP",
+      "id": "TBP",
+      "pathology": "Spinocerebellar ataxia (SCA17)",
+      "disease": "Spinocerebellar ataxia (SCA17)",
+      "clinical_motifs": [
+        "CAG",
+        "CAA"
+      ],
+      "clinical_motifs_str": "CAG/CAA",
       "motif": "CAG",
-      "chrom": "chr3",
-      "start": 63912685,
-      "end": 63912726,
-      "normal_max": 18,
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CTG/TTG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 40,
+      "min_pathogenic_n": 49,
+      "normal_max": 40,
+      "intermediate_max": 44,
+      "reduced_penetrance_max": 44,
+      "pathogenic_min": 49,
+      "display_order": 15
+    },
+    {
+      "gene": "ZFHX3",
+      "gene_symbol": "ZFHX3",
+      "id": "ZFHX3",
+      "pathology": "Spinocerebellar ataxia (SCA4)",
+      "disease": "Spinocerebellar ataxia (SCA4)",
+      "clinical_motifs": [
+        "GGC"
+      ],
+      "clinical_motifs_str": "GGC",
+      "motif": "GGC",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "GCC",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 31,
+      "min_pathogenic_n": 42,
+      "normal_max": 31,
+      "intermediate_max": 36,
+      "reduced_penetrance_max": 36,
+      "pathogenic_min": 42,
+      "display_order": 16
+    },
+    {
+      "gene": "PPP2R2B",
+      "gene_symbol": "PPP2R2B",
+      "id": "PPP2R2B",
+      "pathology": "Spinocerebellar ataxia (SCA12)",
+      "disease": "Spinocerebellar ataxia (SCA12)",
+      "clinical_motifs": [
+        "CAG"
+      ],
+      "clinical_motifs_str": "CAG",
+      "motif": "CAG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CTG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 35,
+      "min_pathogenic_n": 43,
+      "normal_max": 35,
+      "intermediate_max": 39,
+      "reduced_penetrance_max": 39,
+      "pathogenic_min": 43,
+      "display_order": 17
+    },
+    {
+      "gene": "AR",
+      "gene_symbol": "AR",
+      "id": "AR",
+      "pathology": "Spinal and bulbar muscular atrophy (SBMA)",
+      "disease": "Spinal and bulbar muscular atrophy (SBMA)",
+      "clinical_motifs": [
+        "CAG"
+      ],
+      "clinical_motifs_str": "CAG",
+      "motif": "CAG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CTG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 34,
+      "min_pathogenic_n": 38,
+      "normal_max": 34,
+      "intermediate_max": 36,
+      "reduced_penetrance_max": 36,
+      "pathogenic_min": 38,
+      "display_order": 18
+    },
+    {
+      "gene": "CNBP",
+      "gene_symbol": "CNBP",
+      "id": "CNBP",
+      "pathology": "Myotonic dystrophy 2 (DM2)",
+      "disease": "Myotonic dystrophy 2 (DM2)",
+      "clinical_motifs": [
+        "CCTG",
+        "CAGG"
+      ],
+      "clinical_motifs_str": "CCTG/CAGG",
+      "motif": "CCTG",
+      "motif_len": 4,
+      "clinical_motifs_revcomp": "CAGG/CCTG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 54,
+      "min_pathogenic_n": 75,
+      "normal_max": 54,
+      "intermediate_max": 64,
+      "reduced_penetrance_max": 64,
+      "pathogenic_min": 75,
+      "display_order": 19
+    },
+    {
+      "gene": "DMPK",
+      "gene_symbol": "DMPK",
+      "id": "DMPK",
+      "pathology": "Myotonic dystrophy 1 (DM1)",
+      "disease": "Myotonic dystrophy 1 (DM1)",
+      "clinical_motifs": [
+        "CTG"
+      ],
+      "clinical_motifs_str": "CTG",
+      "motif": "CTG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CAG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 34,
+      "min_pathogenic_n": 50,
+      "normal_max": 34,
+      "intermediate_max": 42,
+      "reduced_penetrance_max": 42,
+      "pathogenic_min": 50,
+      "display_order": 20
+    },
+    {
+      "gene": "PABPN1",
+      "gene_symbol": "PABPN1",
+      "id": "PABPN1",
+      "pathology": "Oculopharyngeal muscular dystrophy (OPMD)",
+      "disease": "Oculopharyngeal muscular dystrophy (OPMD)",
+      "clinical_motifs": [
+        "GCG"
+      ],
+      "clinical_motifs_str": "GCG",
+      "motif": "GCG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CGC",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 10,
+      "min_pathogenic_n": 11,
+      "normal_max": 10,
+      "intermediate_max": 10,
+      "reduced_penetrance_max": 10,
+      "pathogenic_min": 11,
+      "display_order": 21
+    },
+    {
+      "gene": "LRP12",
+      "gene_symbol": "LRP12",
+      "id": "LRP12",
+      "pathology": "Oculopharyngodistal myopathy (OPDM1)",
+      "disease": "Oculopharyngodistal myopathy (OPDM1)",
+      "clinical_motifs": [
+        "CGG"
+      ],
+      "clinical_motifs_str": "CGG",
+      "motif": "CGG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CCG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 49,
+      "min_pathogenic_n": 61,
+      "normal_max": 49,
+      "intermediate_max": 55,
+      "reduced_penetrance_max": 55,
+      "pathogenic_min": 61,
+      "display_order": 22
+    },
+    {
+      "gene": "GIPC1",
+      "gene_symbol": "GIPC1",
+      "id": "GIPC1",
+      "pathology": "Oculopharyngodistal myopathy (OPDM2)",
+      "disease": "Oculopharyngodistal myopathy (OPDM2)",
+      "clinical_motifs": [
+        "CGG"
+      ],
+      "clinical_motifs_str": "CGG",
+      "motif": "CGG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CCG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 32,
+      "min_pathogenic_n": 97,
+      "normal_max": 32,
+      "intermediate_max": 64,
+      "reduced_penetrance_max": 64,
+      "pathogenic_min": 97,
+      "display_order": 23
+    },
+    {
+      "gene": "NOTCH2NLC",
+      "gene_symbol": "NOTCH2NLC",
+      "id": "NOTCH2NLC",
+      "pathology": "Oculopharyngodistal myopathy (OPDM3), Neuronal intranuclear inclusion disease (NIID)",
+      "disease": "Oculopharyngodistal myopathy (OPDM3), Neuronal intranuclear inclusion disease (NIID)",
+      "clinical_motifs": [
+        "CGG"
+      ],
+      "clinical_motifs_str": "CGG",
+      "motif": "CGG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CCG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 41,
+      "min_pathogenic_n": 60,
+      "normal_max": 41,
+      "intermediate_max": 50,
+      "reduced_penetrance_max": 50,
+      "pathogenic_min": 60,
+      "display_order": 24
+    },
+    {
+      "gene": "RILPL1",
+      "gene_symbol": "RILPL1",
+      "id": "RILPL1",
+      "pathology": "Oculopharyngodistal myopathy (OPDM4)",
+      "disease": "Oculopharyngodistal myopathy (OPDM4)",
+      "clinical_motifs": [
+        "CGG"
+      ],
+      "clinical_motifs_str": "CGG",
+      "motif": "CGG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CCG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 40,
+      "min_pathogenic_n": 101,
+      "normal_max": 40,
+      "intermediate_max": 70,
+      "reduced_penetrance_max": 70,
+      "pathogenic_min": 101,
+      "display_order": 25
+    },
+    {
+      "gene": "ABCD3",
+      "gene_symbol": "ABCD3",
+      "id": "ABCD3",
+      "pathology": "Oculopharyngodistal myopathy (OPDM5)",
+      "disease": "Oculopharyngodistal myopathy (OPDM5)",
+      "clinical_motifs": [
+        "CCG"
+      ],
+      "clinical_motifs_str": "CCG",
+      "motif": "CCG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CGG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 30,
+      "min_pathogenic_n": 118,
+      "normal_max": 30,
+      "intermediate_max": 74,
+      "reduced_penetrance_max": 74,
+      "pathogenic_min": 118,
+      "display_order": 26
+    },
+    {
+      "gene": "AFF2",
+      "gene_symbol": "AFF2",
+      "id": "AFF2",
+      "pathology": "Fragile X syndrome, FRAXE type (FRAXE)",
+      "disease": "Fragile X syndrome, FRAXE type (FRAXE)",
+      "clinical_motifs": [
+        "CCG"
+      ],
+      "clinical_motifs_str": "CCG",
+      "motif": "CCG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CGG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 60,
+      "min_pathogenic_n": 201,
+      "normal_max": 60,
+      "intermediate_max": 130,
+      "reduced_penetrance_max": 130,
+      "pathogenic_min": 201,
+      "display_order": 27
+    },
+    {
+      "gene": "FMR1",
+      "gene_symbol": "FMR1",
+      "id": "FMR1",
+      "pathology": "Fragile-X disease (FXS)",
+      "disease": "Fragile-X disease (FXS)",
+      "clinical_motifs": [
+        "CGG"
+      ],
+      "clinical_motifs_str": "CGG",
+      "motif": "CGG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CCG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 54,
+      "min_pathogenic_n": 201,
+      "normal_max": 54,
+      "intermediate_max": 127,
+      "reduced_penetrance_max": 127,
+      "pathogenic_min": 201,
+      "display_order": 28
+    },
+    {
+      "gene": "C9orf72",
+      "gene_symbol": "C9orf72",
+      "id": "C9orf72",
+      "pathology": "Frontotemporal dementia (FTD), amyotrophic lateral sclerosis (ALS)",
+      "disease": "Frontotemporal dementia (FTD), amyotrophic lateral sclerosis (ALS)",
+      "clinical_motifs": [
+        "GGGGCC"
+      ],
+      "clinical_motifs_str": "GGGGCC",
+      "motif": "GGGGCC",
+      "motif_len": 6,
+      "clinical_motifs_revcomp": "GGCCCC",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 24,
+      "min_pathogenic_n": 61,
+      "normal_max": 24,
+      "intermediate_max": 42,
+      "reduced_penetrance_max": 42,
+      "pathogenic_min": 61,
+      "display_order": 29
+    },
+    {
+      "gene": "HTT",
+      "gene_symbol": "HTT",
+      "id": "HTT",
+      "pathology": "Huntington disease (HD)",
+      "disease": "Huntington disease (HD)",
+      "clinical_motifs": [
+        "CAG"
+      ],
+      "clinical_motifs_str": "CAG",
+      "motif": "CAG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CTG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 35,
+      "min_pathogenic_n": 40,
+      "normal_max": 35,
+      "intermediate_max": 37,
+      "reduced_penetrance_max": 37,
+      "pathogenic_min": 40,
+      "display_order": 30
+    },
+    {
+      "gene": "JPH3",
+      "gene_symbol": "JPH3",
+      "id": "JPH3",
+      "pathology": "Huntington's disease-like type2 (HDL2)",
+      "disease": "Huntington's disease-like type2 (HDL2)",
+      "clinical_motifs": [
+        "CAG"
+      ],
+      "clinical_motifs_str": "CAG",
+      "motif": "CAG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CTG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 28,
+      "min_pathogenic_n": 40,
+      "normal_max": 28,
+      "intermediate_max": 34,
+      "reduced_penetrance_max": 34,
+      "pathogenic_min": 40,
+      "display_order": 31
+    },
+    {
+      "gene": "PHOX2B",
+      "gene_symbol": "PHOX2B",
+      "id": "PHOX2B",
+      "pathology": "Congenital central hypoventilation syndrome (CCHS)",
+      "disease": "Congenital central hypoventilation syndrome (CCHS)",
+      "clinical_motifs": [
+        "GCN"
+      ],
+      "clinical_motifs_str": "GCN",
+      "motif": "GCN",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "NGC",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 20,
+      "min_pathogenic_n": 24,
+      "normal_max": 20,
+      "intermediate_max": 22,
+      "reduced_penetrance_max": 22,
+      "pathogenic_min": 24,
+      "display_order": 32
+    },
+    {
+      "gene": "PRNP",
+      "gene_symbol": "PRNP",
+      "id": "PRNP",
+      "pathology": "Creutzfeldt-Jakob disease (CJD)",
+      "disease": "Creutzfeldt-Jakob disease (CJD)",
+      "clinical_motifs": [
+        "CCTCATGGTGGTGGCTGGGGGCAG"
+      ],
+      "clinical_motifs_str": "CCTCATGGTGGTGGCTGGGGGCAG",
+      "motif": "CCTCATGGTGGTGGCTGGGGGCAG",
+      "motif_len": 24,
+      "clinical_motifs_revcomp": "CTGCCCCCAGCCACCACCATGAGG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 5,
+      "min_pathogenic_n": 6,
+      "normal_max": 5,
+      "intermediate_max": 5,
+      "reduced_penetrance_max": 5,
+      "pathogenic_min": 6,
+      "display_order": 33
+    },
+    {
+      "gene": "TCF4",
+      "gene_symbol": "TCF4",
+      "id": "TCF4",
+      "pathology": "Fuchs endothelial corneal dystrophy 3 (FECD3)",
+      "disease": "Fuchs endothelial corneal dystrophy 3 (FECD3)",
+      "clinical_motifs": [
+        "CTG",
+        "CAG"
+      ],
+      "clinical_motifs_str": "CTG/CAG",
+      "motif": "CTG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CAG/CTG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 39,
+      "min_pathogenic_n": 50,
+      "normal_max": 39,
+      "intermediate_max": 44,
+      "reduced_penetrance_max": 44,
+      "pathogenic_min": 50,
+      "display_order": 34
+    },
+    {
+      "gene": "AFF3",
+      "gene_symbol": "AFF3",
+      "id": "AFF3",
+      "pathology": "Intellectual disability associated with fragile site FRA2A",
+      "disease": "Intellectual disability associated with fragile site FRA2A",
+      "clinical_motifs": [
+        "GCC",
+        "CGG"
+      ],
+      "clinical_motifs_str": "GCC/CGG",
+      "motif": "GCC",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "GGC/CCG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 38,
+      "min_pathogenic_n": 61,
+      "normal_max": 38,
+      "intermediate_max": 49,
+      "reduced_penetrance_max": 49,
+      "pathogenic_min": 61,
+      "display_order": 35
+    },
+    {
+      "gene": "HOXD13",
+      "gene_symbol": "HOXD13",
+      "id": "HOXD13",
+      "pathology": "Syndactyly (SD5)",
+      "disease": "Syndactyly (SD5)",
+      "clinical_motifs": [
+        "GCG"
+      ],
+      "clinical_motifs_str": "GCG",
+      "motif": "GCG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CGC",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 21,
+      "min_pathogenic_n": 22,
+      "normal_max": 21,
+      "intermediate_max": 21,
+      "reduced_penetrance_max": 21,
+      "pathogenic_min": 22,
+      "display_order": 36
+    },
+    {
+      "gene": "SAMD12",
+      "gene_symbol": "SAMD12",
+      "id": "SAMD12",
+      "pathology": "Familial Adult Myoclonic Epilepsy type 1 (FAME)",
+      "disease": "Familial Adult Myoclonic Epilepsy type 1 (FAME)",
+      "clinical_motifs": [
+        "ATTTC"
+      ],
+      "clinical_motifs_str": "ATTTC",
+      "motif": "ATTTC",
+      "motif_len": 5,
+      "clinical_motifs_revcomp": "GAAAT",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 0,
+      "min_pathogenic_n": 10,
+      "normal_max": 0,
+      "intermediate_max": 5,
+      "reduced_penetrance_max": 5,
+      "pathogenic_min": 10,
+      "display_order": 37
+    },
+    {
+      "gene": "CSTB",
+      "gene_symbol": "CSTB",
+      "id": "CSTB",
+      "pathology": "Progressive Myoclonic Epilepsy Type 1 (EPM1)",
+      "disease": "Progressive Myoclonic Epilepsy Type 1 (EPM1)",
+      "clinical_motifs": [
+        "CCCCGCCCCGCG"
+      ],
+      "clinical_motifs_str": "CCCCGCCCCGCG",
+      "motif": "CCCCGCCCCGCG",
+      "motif_len": 12,
+      "clinical_motifs_revcomp": "CGCGGGGCGGGG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 12,
+      "min_pathogenic_n": 30,
+      "normal_max": 12,
+      "intermediate_max": 21,
+      "reduced_penetrance_max": 21,
+      "pathogenic_min": 30,
+      "display_order": 38
+    },
+    {
+      "gene": "NUTM2B-AS1",
+      "gene_symbol": "NUTM2B-AS1",
+      "id": "NUTM2B-AS1",
+      "pathology": "Oculopharyngeal myopathy with leukoencephalopathy 1",
+      "disease": "Oculopharyngeal myopathy with leukoencephalopathy 1",
+      "clinical_motifs": [
+        "CGG",
+        "CCG"
+      ],
+      "clinical_motifs_str": "CGG/CCG",
+      "motif": "CGG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CCG/CGG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 16,
+      "min_pathogenic_n": 40,
+      "normal_max": 16,
+      "intermediate_max": 28,
+      "reduced_penetrance_max": 28,
+      "pathogenic_min": 40,
+      "display_order": 39
+    },
+    {
+      "gene": "FOXL2",
+      "gene_symbol": "FOXL2",
+      "id": "FOXL2",
+      "pathology": "Blepharophimosis, epicanthus inversus, and ptosis, types 1 and 2",
+      "disease": "Blepharophimosis, epicanthus inversus, and ptosis, types 1 and 2",
+      "clinical_motifs": [
+        "GCN"
+      ],
+      "clinical_motifs_str": "GCN",
+      "motif": "GCN",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "NGC",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 14,
+      "min_pathogenic_n": 19,
+      "normal_max": 14,
+      "intermediate_max": 16,
+      "reduced_penetrance_max": 16,
+      "pathogenic_min": 19,
+      "display_order": 40
+    },
+    {
+      "gene": "RUNX2",
+      "gene_symbol": "RUNX2",
+      "id": "RUNX2",
+      "pathology": "Cleidocranial dysplasia",
+      "disease": "Cleidocranial dysplasia",
+      "clinical_motifs": [
+        "GCN"
+      ],
+      "clinical_motifs_str": "GCN",
+      "motif": "GCN",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "NGC",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 17,
+      "min_pathogenic_n": 27,
+      "normal_max": 17,
+      "intermediate_max": 22,
+      "reduced_penetrance_max": 22,
+      "pathogenic_min": 27,
+      "display_order": 41
+    },
+    {
+      "gene": "XYLT1",
+      "gene_symbol": "XYLT1",
+      "id": "XYLT1",
+      "pathology": "Desbuquois dysplasia 2",
+      "disease": "Desbuquois dysplasia 2",
+      "clinical_motifs": [
+        "CGG"
+      ],
+      "clinical_motifs_str": "CGG",
+      "motif": "CGG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CCG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 20,
+      "min_pathogenic_n": 120,
+      "normal_max": 20,
+      "intermediate_max": 70,
+      "reduced_penetrance_max": 70,
+      "pathogenic_min": 120,
+      "display_order": 42
+    },
+    {
+      "gene": "TAF1",
+      "gene_symbol": "TAF1",
+      "id": "TAF1",
+      "pathology": "Dystonia-Parkinsonism, X-linked",
+      "disease": "Dystonia-Parkinsonism, X-linked",
+      "clinical_motifs": [
+        "CCCTCT"
+      ],
+      "clinical_motifs_str": "CCCTCT",
+      "motif": "CCCTCT",
+      "motif_len": 6,
+      "clinical_motifs_revcomp": "AGAGGG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": null,
+      "min_pathogenic_n": 30,
+      "normal_max": 20,
+      "intermediate_max": 25,
+      "reduced_penetrance_max": 25,
+      "pathogenic_min": 30,
+      "display_order": 43
+    },
+    {
+      "gene": "GLS",
+      "gene_symbol": "GLS",
+      "id": "GLS",
+      "pathology": "Global developmental delay, progressive ataxia, and elevated glutamine",
+      "disease": "Global developmental delay, progressive ataxia, and elevated glutamine",
+      "clinical_motifs": [
+        "GCA"
+      ],
+      "clinical_motifs_str": "GCA",
+      "motif": "GCA",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "TGC",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 16,
+      "min_pathogenic_n": 680,
+      "normal_max": 16,
+      "intermediate_max": 348,
+      "reduced_penetrance_max": 348,
+      "pathogenic_min": 680,
+      "display_order": 44
+    },
+    {
+      "gene": "HOXA13",
+      "gene_symbol": "HOXA13",
+      "id": "HOXA13",
+      "pathology": "Hand-foot-genital syndrome",
+      "disease": "Hand-foot-genital syndrome",
+      "clinical_motifs": [
+        "CAG"
+      ],
+      "clinical_motifs_str": "CAG",
+      "motif": "CAG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CTG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 28,
+      "min_pathogenic_n": 41,
+      "normal_max": 28,
+      "intermediate_max": 34,
+      "reduced_penetrance_max": 34,
+      "pathogenic_min": 41,
+      "display_order": 45
+    },
+    {
+      "gene": "ZIC2",
+      "gene_symbol": "ZIC2",
+      "id": "ZIC2",
+      "pathology": "Holoprosencephaly 5",
+      "disease": "Holoprosencephaly 5",
+      "clinical_motifs": [
+        "GCN"
+      ],
+      "clinical_motifs_str": "GCN",
+      "motif": "GCN",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "NGC",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 15,
+      "min_pathogenic_n": 25,
+      "normal_max": 15,
+      "intermediate_max": 20,
+      "reduced_penetrance_max": 20,
+      "pathogenic_min": 25,
+      "display_order": 46
+    },
+    {
+      "gene": "SOX3",
+      "gene_symbol": "SOX3",
+      "id": "SOX3",
+      "pathology": "Intellectual developmental disorder, X-linked",
+      "disease": "Intellectual developmental disorder, X-linked",
+      "clinical_motifs": [
+        "GCN"
+      ],
+      "clinical_motifs_str": "GCN",
+      "motif": "GCN",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "NGC",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 15,
+      "min_pathogenic_n": 26,
+      "normal_max": 15,
+      "intermediate_max": 20,
+      "reduced_penetrance_max": 20,
+      "pathogenic_min": 26,
+      "display_order": 47
+    },
+    {
+      "gene": "THAP11",
+      "gene_symbol": "THAP11",
+      "id": "THAP11",
+      "pathology": "Spinocerebellar ataxia 51",
+      "disease": "Spinocerebellar ataxia 51",
+      "clinical_motifs": [
+        "CAG"
+      ],
+      "clinical_motifs_str": "CAG",
+      "motif": "CAG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "CTG",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 34,
+      "min_pathogenic_n": 45,
+      "normal_max": 34,
+      "intermediate_max": 39,
+      "reduced_penetrance_max": 39,
+      "pathogenic_min": 45,
+      "display_order": 48
+    },
+    {
+      "gene": "PLIN4",
+      "gene_symbol": "PLIN4",
+      "id": "PLIN4",
+      "pathology": "Myopathy with Rimmed Ubiquitin-positive autophagic vacuolation",
+      "disease": "Myopathy with Rimmed Ubiquitin-positive autophagic vacuolation",
+      "clinical_motifs": [
+        "NA"
+      ],
+      "clinical_motifs_str": "NA",
+      "motif": "CAG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "NA",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 31,
+      "min_pathogenic_n": 40,
+      "normal_max": 31,
       "intermediate_max": 35,
       "reduced_penetrance_max": 35,
-      "pathogenic_min": 36,
-      "inheritance": "Autosomal Dominant",
-      "default_alleles": [
-        10,
-        12
-      ],
-      "display_order": 11,
-      "benchmark_profile": {
-        "norm_mean": 10,
-        "norm_sd": 2.0,
-        "pre_rates": [
-          26
-        ],
-        "exp_rates": [
-          42,
-          50
-        ]
-      }
+      "pathogenic_min": 40,
+      "display_order": 49
     },
     {
-      "id": "C9orf72",
-      "gene_symbol": "C9orf72",
-      "disease": "Amyotrophic Lateral Sclerosis / Frontotemporal Dementia (ALS/FTD)",
-      "motif": "GGGGCC",
-      "chrom": "chr9",
-      "start": 27573482,
-      "end": 27573545,
+      "gene": "VWA1",
+      "gene_symbol": "VWA1",
+      "id": "VWA1",
+      "pathology": "Neuronopathy, distal hereditary motor, autosomal recessive 7",
+      "disease": "Neuronopathy, distal hereditary motor, autosomal recessive 7",
+      "clinical_motifs": [
+        "NA"
+      ],
+      "clinical_motifs_str": "NA",
+      "motif": "CAG",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "NA",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 2,
+      "min_pathogenic_n": 3,
+      "normal_max": 2,
+      "intermediate_max": 2,
+      "reduced_penetrance_max": 2,
+      "pathogenic_min": 3,
+      "display_order": 50
+    },
+    {
+      "gene": "TNRC6A",
+      "gene_symbol": "TNRC6A",
+      "id": "TNRC6A",
+      "pathology": "Epilepsy, familial adult myoclonic, 6",
+      "disease": "Epilepsy, familial adult myoclonic, 6",
+      "clinical_motifs": [
+        "ATTTT"
+      ],
+      "clinical_motifs_str": "ATTTT",
+      "motif": "ATTTT",
+      "motif_len": 5,
+      "clinical_motifs_revcomp": "AAAAT",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": null,
+      "min_pathogenic_n": null,
       "normal_max": 25,
       "intermediate_max": 30,
       "reduced_penetrance_max": 30,
-      "pathogenic_min": 31,
-      "inheritance": "Autosomal Dominant",
-      "default_alleles": [
-        4,
-        8
-      ],
-      "display_order": 12,
-      "benchmark_profile": {
-        "norm_mean": 6,
-        "norm_sd": 2.5,
-        "pre_rates": [
-          28
-        ],
-        "exp_rates": [
-          45,
-          60,
-          85
-        ]
-      }
+      "pathogenic_min": 40,
+      "display_order": 51
     },
     {
-      "id": "RFC1",
-      "gene_symbol": "RFC1",
-      "disease": "Cerebellar Ataxia, Neuropathy, Vestibular Areflexia Syndrome (CANVAS)",
-      "motif": "AAGGG",
-      "chrom": "chr4",
-      "start": 39350045,
-      "end": 39350100,
-      "normal_max": 11,
-      "intermediate_max": 40,
-      "reduced_penetrance_max": 40,
-      "pathogenic_min": 400,
-      "inheritance": "Autosomal Recessive",
-      "default_alleles": [
-        11,
-        11
+      "gene": "RAPGEF2",
+      "gene_symbol": "RAPGEF2",
+      "id": "RAPGEF2",
+      "pathology": "Epilepsy, familial adult myoclonic, 7",
+      "disease": "Epilepsy, familial adult myoclonic, 7",
+      "clinical_motifs": [
+        "ATTTT"
       ],
-      "display_order": 13,
-      "benchmark_profile": {
-        "norm_mean": 11,
-        "norm_sd": 1.0,
-        "pre_rates": [],
-        "exp_rates": []
-      }
+      "clinical_motifs_str": "ATTTT",
+      "motif": "ATTTT",
+      "motif_len": 5,
+      "clinical_motifs_revcomp": "AAAAT",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": null,
+      "min_pathogenic_n": null,
+      "normal_max": 25,
+      "intermediate_max": 30,
+      "reduced_penetrance_max": 30,
+      "pathogenic_min": 40,
+      "display_order": 52
     },
     {
-      "id": "NOTCH2NLC",
-      "gene_symbol": "NOTCH2NLC",
-      "disease": "Neuronal Intranuclear Inclusion Disease (NIID)",
-      "motif": "GGC",
-      "chrom": "chr1",
-      "start": 149390750,
-      "end": 149390800,
-      "normal_max": 40,
-      "intermediate_max": 60,
-      "reduced_penetrance_max": 60,
-      "pathogenic_min": 61,
-      "inheritance": "Autosomal Dominant",
-      "default_alleles": [
-        18,
-        22
+      "gene": "YEATS2",
+      "gene_symbol": "YEATS2",
+      "id": "YEATS2",
+      "pathology": "Epilepsy, myoclonic, familial adult, 4",
+      "disease": "Epilepsy, myoclonic, familial adult, 4",
+      "clinical_motifs": [
+        "ATTTT"
       ],
-      "display_order": 14,
-      "benchmark_profile": {
-        "norm_mean": 20,
-        "norm_sd": 3.0,
-        "pre_rates": [],
-        "exp_rates": []
-      }
+      "clinical_motifs_str": "ATTTT",
+      "motif": "ATTTT",
+      "motif_len": 5,
+      "clinical_motifs_revcomp": "AAAAT",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 400,
+      "min_pathogenic_n": null,
+      "normal_max": 400,
+      "intermediate_max": 405,
+      "reduced_penetrance_max": 405,
+      "pathogenic_min": 410,
+      "display_order": 53
+    },
+    {
+      "gene": "ARX",
+      "gene_symbol": "ARX",
+      "id": "ARX",
+      "pathology": "Developmental and epileptic encephalopathy 1",
+      "disease": "Developmental and epileptic encephalopathy 1",
+      "clinical_motifs": [
+        "GCN"
+      ],
+      "clinical_motifs_str": "GCN",
+      "motif": "GCN",
+      "motif_len": 3,
+      "clinical_motifs_revcomp": "NGC",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 16,
+      "min_pathogenic_n": 23,
+      "normal_max": 16,
+      "intermediate_max": 19,
+      "reduced_penetrance_max": 19,
+      "pathogenic_min": 23,
+      "display_order": 54
+    },
+    {
+      "gene": "STARD7",
+      "gene_symbol": "STARD7",
+      "id": "STARD7",
+      "pathology": "Epilepsy, familial adult myoclonic, 2",
+      "disease": "Epilepsy, familial adult myoclonic, 2",
+      "clinical_motifs": [
+        "ATTTT"
+      ],
+      "clinical_motifs_str": "ATTTT",
+      "motif": "ATTTT",
+      "motif_len": 5,
+      "clinical_motifs_revcomp": "AAAAT",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 20,
+      "min_pathogenic_n": 661,
+      "normal_max": 20,
+      "intermediate_max": 340,
+      "reduced_penetrance_max": 340,
+      "pathogenic_min": 661,
+      "display_order": 55
+    },
+    {
+      "gene": "MARCHF6",
+      "gene_symbol": "MARCHF6",
+      "id": "MARCHF6",
+      "pathology": "Epilepsy, familial adult myoclonic, 3",
+      "disease": "Epilepsy, familial adult myoclonic, 3",
+      "clinical_motifs": [
+        "ATTTT"
+      ],
+      "clinical_motifs_str": "ATTTT",
+      "motif": "ATTTT",
+      "motif_len": 5,
+      "clinical_motifs_revcomp": "AAAAT",
+      "num_allele_pathogenic": 1,
+      "inheritance": "Autosomal Dominant / X-linked",
+      "max_normal_n": 30,
+      "min_pathogenic_n": 660,
+      "normal_max": 30,
+      "intermediate_max": 345,
+      "reduced_penetrance_max": 345,
+      "pathogenic_min": 660,
+      "display_order": 56
     }
   ]
 }

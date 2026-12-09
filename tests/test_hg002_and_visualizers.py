@@ -325,7 +325,7 @@ class TestHG002AndVisualizers(unittest.TestCase):
         self.assertGreater(len(chr16_reads), 20, "chr16 HBA locus must have real ONT read coverage")
 
         # Query HBA2 in SNVs
-        res = self.client.get('/api/variants/snv?case_id=2&gene=HBA2')
+        res = self.client.get(f'/api/variants/snv?case_id={self.case_id}&gene=HBA2')
         self.assertEqual(res.status_code, 200)
         data = json.loads(res.data)
         self.assertGreaterEqual(data.get('total_records', 0), 1)
@@ -336,14 +336,14 @@ class TestHG002AndVisualizers(unittest.TestCase):
 
     def test_cmrg_full_ingestion_and_gene_mapping(self):
         """Verify all 27k+ CMRG small variants and genes like PKD1, SMN1 are ingested."""
-        res = self.client.get('/api/cases/2')
+        res = self.client.get(f'/api/cases/{self.case_id}')
         self.assertEqual(res.status_code, 200)
         summary = json.loads(res.data)['data']
         total_snv = summary['snv_metrics']['total_snv']
-        self.assertGreater(total_snv, 25000, "Case 2 must have full CMRG truth set (>25k variants)")
+        self.assertGreater(total_snv, 25000, "Case must have full CMRG truth set (>25k variants)")
 
         # Query PKD1
-        res_pkd1 = self.client.get('/api/variants/snv?case_id=2&gene=PKD1')
+        res_pkd1 = self.client.get(f'/api/variants/snv?case_id={self.case_id}&gene=PKD1')
         self.assertEqual(res_pkd1.status_code, 200)
         d_pkd1 = json.loads(res_pkd1.data)
         self.assertGreater(d_pkd1.get('total_records', 0), 0)
@@ -356,7 +356,7 @@ class TestHG002AndVisualizers(unittest.TestCase):
 
     def test_igv_coverage_track_and_tracks_structure(self):
         """Verify IGV config has ONT Depth Coverage, BAM, RefSeq, SNVs, SVs, and Methylation."""
-        res = self.client.get('/api/igv/config?case_id=2')
+        res = self.client.get(f'/api/igv/config?case_id={self.case_id}')
         self.assertEqual(res.status_code, 200)
         data = json.loads(res.data)
         tracks = data['config']['tracks']

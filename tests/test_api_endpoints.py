@@ -158,6 +158,16 @@ class TestApiEndpoints(unittest.TestCase):
         self.assertFalse(det_data['versions'][1]['is_active'])
         self.assertIn('CACNA1A', det_data['active_genes'])
 
+        # 7. Delete custom panel and verify cleanup
+        del_res = self.client.delete(f'/api/panels/{new_id}')
+        self.assertEqual(del_res.status_code, 200)
+        del_data = json.loads(del_res.data)
+        self.assertEqual(del_data['status'], 'success')
+
+        # Verify it no longer exists
+        get_deleted = self.client.get(f'/api/panels/{new_id}')
+        self.assertEqual(get_deleted.status_code, 404)
+
     def test_igv_genomes_and_config(self):
         """Test local IGV genome registry and config endpoint."""
         r_gen = self.client.get('/api/igv/genomes.json')

@@ -2,14 +2,23 @@
 
 import gzip
 import re
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Set
 from .acmg_classifier import classify_variant_acmg, classify_somatic_tier
 
 
-def parse_vcf_snv_content(vcf_text_or_lines, case_id: int) -> List[Dict[str, Any]]:
+def parse_vcf_snv_content(
+    vcf_text_or_lines,
+    case_id: int,
+    filter_clinical: bool = False,
+    panel_genes: Optional[Set[str]] = None
+) -> List[Dict[str, Any]]:
     """
     Parses a Clair3/DeepVariant VCF file content and returns structured variant dictionaries
     annotated with phase sets (PS/HP), consequences, and ACMG classifications.
+
+    If filter_clinical is True, retains variants with ClinVar tags, LOF/NMD annotations,
+    HIGH/MODERATE impact (splice donor/acceptor, nonsense, frameshift, missense, inframe indels),
+    any splice consequences, or overlapping curated panel_genes.
     """
     if isinstance(vcf_text_or_lines, str):
         lines = vcf_text_or_lines.splitlines()
@@ -47,6 +56,21 @@ def parse_vcf_snv_content(vcf_text_or_lines, case_id: int) -> List[Dict[str, Any
         qual = float(parts[5]) if parts[5] != "." else 0.0
         filt = parts[6]
         info_str = parts[7]
+
+        # Fast clinical pre-filtering when parsing multi-million line WGS callsets
+        if filter_clinical:
+            has_clinvar = ("CLNSIG=" in info_str or "ALLELEID=" in info_str or "CLNREVSTAT=" in info_str or "SCISCV=" in info_str)
+            has_lof_nmd = ("LOF=" in info_str or "NMD=" in info_str)
+            has_impact = ("|HIGH|" in info_str or "|MODERATE|" in info_str)
+            has_splice = ("splice" in info_str)
+            has_panel_gene = False
+            if panel_genes and "ANN=" in info_str:
+                for pg in panel_genes:
+                    if f"|{pg}|" in info_str:
+                        has_panel_gene = True
+                        break
+            if not (has_clinvar or has_lof_nmd or has_impact or has_splice or has_panel_gene):
+                continue
 
         # Parse INFO fields
         info_dict: Dict[str, str] = {}
@@ -105,26 +129,36 @@ def parse_vcf_snv_content(vcf_text_or_lines, case_id: int) -> List[Dict[str, Any
         elif depth > 0:
             vaf = round(alt_depth / depth, 3)
 
-        # Handle CSQ VEP annotations
+        # Handle CSQ (VEP) or ANN (SnpEff) annotations
         csq_raw = info_dict.get("CSQ", "")
-        gene_symbol = info_dict.get("GENE", "")
+        ann_raw = info_dict.get("ANN", "")
+        gene_symbol = info_dict.get("GENE", info_dict.get("GENEINFO", "").split(":")[0] if "GENEINFO" in info_dict else "")
         consequence = "missense_variant" if len(ref) == len(alt_str) == 1 else "frameshift_variant"
         hgvs_c = ""
         hgvs_p = ""
         transcript_id = ""
         exon = ""
+        impact = ""
         gnomad_af = None
-        for af_key in ("AF_POPMAX", "gnomAD_AF", "MAX_AF", "gnomad_af", "gnomADg_AF", "gnomADe_AF"):
+        for af_key in ("AF_POPMAX", "gnomAD_AF", "MAX_AF", "gnomad_af", "gnomADg_AF", "gnomADe_AF", "AF_ESP", "AF_EXAC", "AF_TGP"):
             val = info_dict.get(af_key, "").strip()
             if val and val != ".":
                 try:
-                    gnomad_af = float(val)
+                    gnomad_af = float(val.split(",")[0])
                     break
                 except ValueError:
                     pass
 
         clinvar_sig = info_dict.get("CLNSIG", "")
-        clinvar_id = info_dict.get("CLNACC", "")
+        clinvar_id = info_dict.get("ALLELEID", info_dict.get("CLNACC", info_dict.get("CLNVI", "")))
+        disease_name = info_dict.get("CLNDN", "").replace("_", " ").replace("|", "; ")
+        if disease_name.lower() in ("not provided", "not specified"):
+            disease_name = ""
+        rsid = info_dict.get("RS", "")
+        if not rsid and len(parts) > 2 and parts[2].startswith("rs"):
+            rsid = parts[2]
+        elif rsid and not rsid.startswith("rs"):
+            rsid = f"rs{rsid}"
         cadd = None
         if "CADD_PHRED" in info_dict and info_dict["CADD_PHRED"] not in (".", ""):
             try: cadd = float(info_dict["CADD_PHRED"])
@@ -138,7 +172,33 @@ def parse_vcf_snv_content(vcf_text_or_lines, case_id: int) -> List[Dict[str, Any
             try: spliceai = float(info_dict["SpliceAI_DS_max"])
             except ValueError: pass
 
-        if csq_raw and csq_format:
+        # SnpEff ANN Parsing: Allele|Annotation|Annotation_Impact|Gene_Name|Gene_ID|Feature_Type|Feature_ID|...
+        if ann_raw:
+            ann_entries = ann_raw.split(",")
+            # Prefer entries with higher impact or canonical features
+            best_ann = ann_entries[0].split("|")
+            for entry in ann_entries:
+                p_ann = entry.split("|")
+                if len(p_ann) > 2 and p_ann[2] in ("HIGH", "MODERATE"):
+                    best_ann = p_ann
+                    break
+            if len(best_ann) > 1 and best_ann[1]:
+                consequence = best_ann[1]
+            if len(best_ann) > 2 and best_ann[2]:
+                impact = best_ann[2]
+            if len(best_ann) > 3 and best_ann[3]:
+                gene_symbol = best_ann[3]
+            if len(best_ann) > 6 and best_ann[6]:
+                transcript_id = best_ann[6]
+            if len(best_ann) > 8 and best_ann[8]:
+                exon = best_ann[8]
+            if len(best_ann) > 9 and best_ann[9]:
+                hgvs_c = best_ann[9]
+            if len(best_ann) > 10 and best_ann[10]:
+                hgvs_p = best_ann[10]
+
+        # VEP CSQ Parsing fallback
+        elif csq_raw and csq_format:
             first_csq = csq_raw.split(",")[0].split("|")
             csq_map = dict(zip(csq_format, first_csq))
             consequence = csq_map.get("Consequence", consequence)
@@ -221,9 +281,11 @@ def parse_vcf_snv_content(vcf_text_or_lines, case_id: int) -> List[Dict[str, Any
             "cadd_phred": cadd,
             "revel": revel,
             "spliceai_ds_max": spliceai,
+            "disease_name": disease_name,
+            "rsid": rsid,
             "review_status": "Unreviewed",
-            "tags": "",
-            "notes": ""
+            "tags": "ClinVar" if clinvar_sig else "",
+            "notes": disease_name if disease_name else ""
         }
 
         # Automated Classification

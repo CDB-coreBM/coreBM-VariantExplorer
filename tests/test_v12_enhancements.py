@@ -88,12 +88,12 @@ class TestV12Enhancements(unittest.TestCase):
         self.assertIn('normal_max_bp', rep)
         self.assertIn('pathogenic_min_bp', rep)
 
-        # Verify reference cohort distribution and external catalog definitions
+        # Verify clean sample evaluation and external clinical rules definitions
         self.assertIn('reference_distribution', data)
         self.assertIn('clinical_loci_definitions', data)
         self.assertIn('catalog_path', data)
-        self.assertIn('HTT', data['reference_distribution'])
-        self.assertGreater(len(data['reference_distribution']['HTT']), 10)
+        # Simulated test/demo cohort dots are eliminated per clinical requirement
+        self.assertEqual(data['reference_distribution'], {})
 
     def test_tandem_repeats_external_catalog_and_sizing_distribution(self):
         """Verify external catalog loading, persistence, and /api/repeats/catalog API."""
@@ -104,7 +104,7 @@ class TestV12Enhancements(unittest.TestCase):
         self.assertIn("FXN", catalog)
         self.assertIn("FMR1", catalog)
         self.assertEqual(catalog["HTT"]["motif"], "CAG")
-        self.assertEqual(catalog["HTT"]["normal_max"], 26)
+        self.assertEqual(catalog["HTT"]["normal_max"], 35)
         self.assertEqual(catalog["HTT"]["pathogenic_min"], 40)
 
         # Test GET /api/repeats/catalog
