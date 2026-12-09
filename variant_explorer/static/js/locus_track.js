@@ -32,6 +32,15 @@ function updateActiveTracksSummary() {
   const summaryEl = document.getElementById('igvActiveTracksSummary');
   if (!summaryEl) return;
 
+  const categoryStyles = {
+    genes: { color: '#0369a1', bg: '#e0f2fe', border: '#bae6fd', icon: 'fa-code-commit' },
+    coverage: { color: '#0f766e', bg: '#ccfbf1', border: '#99f6e4', icon: 'fa-chart-area' },
+    snv: { color: '#b45309', bg: '#fef3c7', border: '#fde68a', icon: 'fa-circle-dot' },
+    sv: { color: '#dc2626', bg: '#fee2e2', border: '#fecaca', icon: 'fa-arrows-split-up-and-left' },
+    methylation: { color: '#059669', bg: '#d1fae5', border: '#a7f3d0', icon: 'fa-fingerprint' },
+    alignment: { color: '#0284c7', bg: '#e0f2fe', border: '#7dd3fc', icon: 'fa-align-left' },
+  };
+
   const toggleMap = [
     ['genes', 'trackToggleGenes', true],
     ['coverage', 'trackToggleCoverage', true],
@@ -41,20 +50,26 @@ function updateActiveTracksSummary() {
     ['methylation', 'trackToggleMeth', true],
   ];
 
-  const activeLabels = [];
+  const pills = [];
   toggleMap.forEach(([cat, cbId, defaultChecked]) => {
     const cb = document.getElementById(cbId);
     const isOn = cb ? cb.checked : defaultChecked;
+    const st = categoryStyles[cat] || categoryStyles.genes;
     if (isOn && igvCachedTracks[cat] && igvCachedTracks[cat].length > 0) {
       igvCachedTracks[cat].forEach(t => {
-        if (t && t.name) activeLabels.push(t.name);
+        if (t && t.name) {
+          pills.push(
+            `<span style="display:inline-flex; align-items:center; gap:0.3rem; padding:0.15rem 0.5rem; border-radius:999px; font-size:0.72rem; font-weight:700; color:${st.color}; background:${st.bg}; border:1px solid ${st.border};">` +
+            `<i class="fa-solid ${st.icon}" style="font-size:0.68rem;"></i>${t.name}</span>`
+          );
+        }
       });
     }
   });
 
-  summaryEl.textContent = activeLabels.length > 0
-    ? activeLabels.join(' | ')
-    : 'No streaming tracks currently selected';
+  summaryEl.innerHTML = pills.length > 0
+    ? `<div style="display:flex; flex-wrap:wrap; gap:0.35rem; align-items:center;">${pills.join('')}</div>`
+    : '<span style="color:#64748b; font-weight:500;">No streaming tracks currently selected</span>';
 }
 
 function clearIgvTrackCache() {

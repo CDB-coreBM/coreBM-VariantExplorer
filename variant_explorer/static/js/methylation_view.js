@@ -1,14 +1,21 @@
 // DNA Methylation Explorer Module with Methylartist Studio Integration
 let methData = [];
 let currentMethylartistSvg = '';
+let methShowCuratedSentinel = false;
 
 window.resetMethylationCache = function() {
   methData = [];
   currentMethylartistSvg = '';
+  methShowCuratedSentinel = false;
   const container = document.getElementById('methylartistContainer');
   if (container) {
-    container.innerHTML = '<div style="color: #94a3b8; text-align: center; padding: 3rem;">Select a methylation region to render authentic 5mC epigenetic tracks.</div>';
+    container.innerHTML = '<div style="color: #64748b; text-align: center; padding: 3rem;">Select a methylation region to render authentic 5mC epigenetic tracks.</div>';
   }
+};
+
+window.loadCuratedSentinelMethylation = function() {
+  methShowCuratedSentinel = true;
+  loadMethylationRegions();
 };
 
 async function loadMethylationRegions() {
@@ -57,7 +64,7 @@ async function loadMethylationRegions() {
     if (AppState.activeCaseId !== requestedCaseId) return;
     methData = result.regions || result.methylation_regions || [];
 
-    renderMethTable(methData);
+    // Always update top summary stats (Hypermethylated / Intermediate / Low / ASM / Global Mean)
     updateMethStats(methData);
     const methTotalEl = document.getElementById('methSummaryTotal');
     if (methTotalEl) methTotalEl.textContent = methData.length.toLocaleString();
@@ -69,13 +76,38 @@ async function loadMethylationRegions() {
         : 'Ingested Clinical Methylation Regions';
     }
 
-    const hasMethFilter = Boolean(panelId || gene || target || minPercent || asmOnly === 'true');
+    const hasExplicitSelection = Boolean(panelId || gene || target || minPercent || asmOnly === 'true' || methShowCuratedSentinel);
     if (typeof window.updateSidebarBadgeCount === 'function') {
       if (result.evaluation_mode === 'virtual_panel' || result.evaluation_mode === 'live_multi_query' || result.evaluation_mode === 'live_gene') {
         window.updateSidebarBadgeCount('meth', methData.length, false);
       } else {
-        window.updateSidebarBadgeCount('meth', methData.length, hasMethFilter);
+        window.updateSidebarBadgeCount('meth', methData.length, Boolean(minPercent || asmOnly === 'true' || target || gene));
       }
+    }
+
+    // By default (before user selects a Virtual Gene Panel, gene list, or region), prompt the user instead of dumping 16 curated rows
+    if (!hasExplicitSelection) {
+      if (tbody) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="9" style="text-align: center; padding: 2.75rem 1.5rem; color: #334155; background: #f8fafc;">
+              <i class="fa-solid fa-sliders" style="font-size: 2rem; color: #0284c7; margin-bottom: 0.75rem; display: block;"></i>
+              <div style="font-size: 1rem; font-weight: 700; color: #0b2545; margin-bottom: 0.4rem;">
+                Select a Virtual Gene Panel, Gene List, or Genomic Region to Evaluate 5mC Methylation
+              </div>
+              <p style="font-size: 0.84rem; color: #475569; max-width: 640px; margin: 0 auto 1rem auto; line-height: 1.5;">
+                The summary banner above reflects the <strong>${methData.length}</strong> pre-screened sentinel clinical loci for this sample.
+                Choose a <strong>Virtual Gene Panel</strong>, enter one or more genes (e.g. <code>BRCA1, BRCA2, PALB2</code>), or specify a region (<code>chr17:7668000-7688000</code>) above to query the whole-genome <code>modkit</code> 5mC dataset live.
+              </p>
+              <button type="button" class="btn btn-secondary" onclick="loadCuratedSentinelMethylation()">
+                <i class="fa-solid fa-list"></i> Show ${methData.length} Pre-Screened Sentinel Clinical Loci
+              </button>
+            </td>
+          </tr>
+        `;
+      }
+    } else {
+      renderMethTable(methData);
     }
 
     // If methylartist is empty or newly loaded, load the first gene or preset; otherwise clear stale plot
@@ -585,6 +617,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (tF) tF.value = '';
       if (mF) mF.value = '';
       if (aF) aF.checked = false;
+      methShowCuratedSentinel = false;
       loadMethylationRegions();
     });
   }

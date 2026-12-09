@@ -22,13 +22,12 @@ window.updateSidebarBadgeCount = function(category, filteredCount, isFiltered = 
   if (!el) return;
   const total = AppState.caseTotals[category] || 0;
   const fNum = Number(filteredCount || 0);
-  if (isFiltered && total > 0 && fNum !== total) {
-    el.textContent = `${fNum.toLocaleString()}/${total.toLocaleString()}`;
+  if (isFiltered && total > 0) {
+    el.classList.add('is-filtered');
+    el.innerHTML = `<span class="badge-num">${fNum.toLocaleString()}</span><span class="badge-sep">/</span><span class="badge-den">${total.toLocaleString()}</span>`;
     el.title = `Showing ${fNum.toLocaleString()} filtered of ${total.toLocaleString()} total`;
-  } else if (isFiltered && total > 0 && fNum === total) {
-    el.textContent = `${fNum.toLocaleString()}/${total.toLocaleString()}`;
-    el.title = `Showing ${fNum.toLocaleString()} of ${total.toLocaleString()} total`;
   } else {
+    el.classList.remove('is-filtered');
     const val = (filteredCount !== null && filteredCount !== undefined) ? fNum : total;
     el.textContent = val.toLocaleString();
     el.title = `${val.toLocaleString()} total`;
