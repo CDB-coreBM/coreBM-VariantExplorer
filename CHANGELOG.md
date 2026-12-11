@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.5.0] - 2026-12-11
+
+### Added
+- **Cohort QC Benchmarking with Active Sample Marker**: Added 2x2 SVG cohort distribution plots (`Mean Coverage`, `Total Yield`, `Read Length N50`, `Mean Q-Score`) in **Case QC & Phasing** showing all analyzed cases in the database, clinical threshold floors, rank/percentile badges, and a prominent **vertical red dashed line** marking the active case.
+- **Per-Chromosome Coverage & Sex-Karyotype Profile**: Parses `*.mosdepth.summary.txt` to render an interactive per-chromosome mean depth bar chart (`chr1–chr22`, `chrX`, `chrY`, `chrM`) with an autosomal diploid median line and anomaly highlighting (`<0.75x` or `>1.25x`).
+- **Authentic LongPhase Haplotype Phasing Continuity Metrics**: Parses `*.wf_snp.haploblocks.gtf` and `variants_snv` to display authentic Phase Block N50, Largest Phase Block (Mb), Total Blocks / Phased Span (Gb), and % Phased Heterozygous SNVs in Card 4 of **Case QC & Phasing**.
+- **Integrated Multi-Hit & Compound Heterozygosity Candidate Detector**: Cross-modal engine (`compute_multi_hit_genes`) flagging genes with ≥2 hits across SNVs (including phased *in trans* compound-het pairs via `PhasingEngine`), Structural Variants, 5mC Hypermethylation, and Tandem Repeats with one-click IGV inspection.
+- **Interactive ACMG/AMP Criteria Override & Clinician Audit Log**: Added `snv_acmg_audit` table, `POST /api/variants/snv/<id>/acmg_override`, `GET /api/variants/snv/<id>/acmg_audit`, and interactive Tavtigian Bayesian criteria chips in the SNV Variant Detail Drawer with live point calculation, reviewer/rationale capture, and persistent audit history.
+- **Virtual Gene Panel Coverage & ISO 15189 Sensitivity Audit**: Added `GET /api/cases/<id>/panel_coverage?panel_id=<id>` streaming `mosdepth` `*.regions.bed.gz` and `*.thresholds.bed.gz` to report per-gene Mean Depth, Min Depth, `% >=15x`, `% >=20x`, `% >=30x`, and ISO 15189 status (`Pass >=20x`, `Borderline 15-20x`, `Low <15x`) sorted with lowest coverage first.
+- **Challenging Medical Genes (CMRG) & Pharmacogenomics Quick-Review**: Added dedicated flagship long-read locus cards (`CYP2D6`, `SMN1`, `GBA1`, `PKD1`, `HBA1`, `HBA2`, `FMR1`) summarizing SNV, SV/CNV, phasing, 5mC, and STR status with one-click IGV navigation.
+- **CoreBM Variant Explorer Tool Logo (Proposal 2A)**: Integrated the Clínic-colored hexagonal phased-helix emblem (`corebm_variant_explorer_logo.png`) with transparent exterior and crisp ice-white outer rim into the dark navy header and browser favicon.
+
+---
+
 ## [1.4.1] - 2026-12-09
 
 ### Added

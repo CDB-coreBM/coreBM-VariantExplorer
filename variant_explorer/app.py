@@ -2136,6 +2136,176 @@ def create_app(db_path: Optional[str] = None) -> Flask:
         return jsonify({"status": "success", "variant": dict(row), "acmg_details": classification_result})
 
     # -------------------------------------------------------------
+    # Interactive ACMG/AMP Criteria Override & Clinician Audit Trail
+    # -------------------------------------------------------------
+    @app.route("/api/variants/snv/<int:snv_id>/acmg_override", methods=["POST"])
+    def override_snv_acmg(snv_id: int):
+        data = request.get_json() or {}
+        criteria = data.get("criteria")
+        if not isinstance(criteria, list):
+            return jsonify({"status": "error", "message": "criteria must be a list of ACMG criterion codes."}), 400
+        reviewer = str(data.get("reviewer") or "Clinical Geneticist").strip() or "Clinical Geneticist"
+        rationale = str(data.get("rationale") or "").strip()
+
+        from .clinical_analytics import calculate_acmg_bayesian_points
+        points, new_class, valid_codes = calculate_acmg_bayesian_points(criteria)
+
+        conn = get_db_connection(app.config.get("DB_PATH"))
+        cursor = conn.cursor()
+        cursor.execute("SELECT * FROM variants_snv WHERE id = ?", (snv_id,))
+        row = cursor.fetchone()
+        if not row:
+            conn.close()
+            return jsonify({"status": "error", "message": "Variant not found."}), 404
+
+        prev_class = row["acmg_class"] or "VUS"
+        new_criteria_str = ",".join(valid_codes)
+
+        cursor.execute("""
+            UPDATE variants_snv
+            SET acmg_class = ?, acmg_criteria = ?, acmg_score = ?
+            WHERE id = ?
+        """, (new_class, new_criteria_str, points, snv_id))
+
+        cursor.execute("""
+            INSERT INTO snv_acmg_audit (
+                snv_id, case_id, previous_class, new_class,
+                criteria_json, bayesian_points,
+                reviewer, rationale
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        """, (
+            snv_id, row["case_id"], prev_class, new_class,
+            json.dumps(valid_codes), points,
+            reviewer, rationale
+        ))
+        conn.commit()
+        _snv_case_stats_cache.pop(row["case_id"], None)
+
+        cursor.execute("SELECT * FROM snv_acmg_audit WHERE snv_id = ? ORDER BY id DESC", (snv_id,))
+        audit_rows = []
+        for r in cursor.fetchall():
+            d = dict(r)
+            try:
+                d["new_criteria"] = ",".join(json.loads(d.get("criteria_json") or "[]"))
+            except Exception:
+                d["new_criteria"] = d.get("criteria_json") or ""
+            audit_rows.append(d)
+        conn.close()
+
+        return jsonify({
+            "status": "success",
+            "snv_id": snv_id,
+            "acmg_class": new_class,
+            "acmg_criteria": new_criteria_str,
+            "criteria_list": valid_codes,
+            "bayesian_points": points,
+            "audit_log": audit_rows,
+        })
+
+    @app.route("/api/variants/snv/<int:snv_id>/acmg_audit", methods=["GET"])
+    def get_snv_acmg_audit(snv_id: int):
+        from .clinical_analytics import ACMG_CRITERIA_POINTS
+        conn = get_db_connection(app.config.get("DB_PATH"))
+        cursor = conn.cursor()
+        cursor.execute("SELECT id, acmg_class, acmg_criteria, acmg_score FROM variants_snv WHERE id = ?", (snv_id,))
+        v_row = cursor.fetchone()
+        if not v_row:
+            conn.close()
+            return jsonify({"status": "error", "message": "Variant not found."}), 404
+        cursor.execute("SELECT * FROM snv_acmg_audit WHERE snv_id = ? ORDER BY id DESC", (snv_id,))
+        audit_rows = []
+        for r in cursor.fetchall():
+            d = dict(r)
+            try:
+                d["new_criteria"] = ",".join(json.loads(d.get("criteria_json") or "[]"))
+            except Exception:
+                d["new_criteria"] = d.get("criteria_json") or ""
+            audit_rows.append(d)
+        conn.close()
+        return jsonify({
+            "status": "success",
+            "snv_id": snv_id,
+            "current": dict(v_row),
+            "criteria_points": ACMG_CRITERIA_POINTS,
+            "audit_log": audit_rows,
+        })
+
+    # -------------------------------------------------------------
+    # Clinical Interpretation & Cohort QC Analytics APIs (v1.5.0)
+    # -------------------------------------------------------------
+    @app.route("/api/cases/<case_id_str>/qc_analytics", methods=["GET"])
+    def get_case_qc_analytics(case_id_str: str):
+        conn = get_db_connection(app.config.get("DB_PATH"))
+        case_id = resolve_case_id(conn, case_id_str)
+        if not case_id:
+            conn.close()
+            return jsonify({"status": "error", "message": f"Case '{case_id_str}' not found."}), 404
+
+        from .clinical_analytics import (
+            resolve_case_epi2me_dir,
+            get_cohort_qc_distributions,
+            parse_mosdepth_chrom_summary,
+            parse_haploblocks_metrics,
+            compute_multi_hit_genes,
+            compute_cmrg_pgx_summary,
+        )
+
+        sample_dir = resolve_case_epi2me_dir(case_id, conn)
+        cohort_qc = get_cohort_qc_distributions(case_id, conn)
+        chrom_depth = parse_mosdepth_chrom_summary(sample_dir)
+        phasing = parse_haploblocks_metrics(sample_dir, case_id, conn)
+        multi_hit = compute_multi_hit_genes(case_id, conn)
+        cmrg_pgx = compute_cmrg_pgx_summary(case_id, conn)
+        conn.close()
+
+        return jsonify({
+            "status": "success",
+            "case_id": case_id,
+            "cohort_qc": cohort_qc,
+            "chrom_depth": chrom_depth,
+            "phasing": phasing,
+            "multi_hit": multi_hit,
+            "cmrg_pgx": cmrg_pgx,
+        })
+
+    @app.route("/api/cases/<case_id_str>/panel_coverage", methods=["GET"])
+    def get_case_panel_coverage(case_id_str: str):
+        panel_id = request.args.get("panel_id", "").strip()
+        if not panel_id:
+            return jsonify({"status": "error", "message": "panel_id query parameter is required."}), 400
+
+        conn = get_db_connection(app.config.get("DB_PATH"))
+        case_id = resolve_case_id(conn, case_id_str)
+        if not case_id:
+            conn.close()
+            return jsonify({"status": "error", "message": f"Case '{case_id_str}' not found."}), 404
+
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT gp.name, gpv.version_str, gpv.gene_list_json
+            FROM gene_panels gp
+            JOIN gene_panel_versions gpv ON gpv.panel_id = gp.id AND gpv.is_active = 1
+            WHERE gp.id = ?
+        """, (panel_id,))
+        p_row = cursor.fetchone()
+        if not p_row:
+            conn.close()
+            return jsonify({"status": "error", "message": f"Gene panel '{panel_id}' not found."}), 404
+
+        panel_genes = json.loads(p_row["gene_list_json"] or "[]")
+        from .clinical_analytics import compute_panel_coverage_audit
+        audit = compute_panel_coverage_audit(case_id, panel_genes, conn)
+        conn.close()
+
+        return jsonify({
+            "status": "success",
+            "case_id": case_id,
+            "panel_name": p_row["name"],
+            "panel_version": p_row["version_str"],
+            **audit,
+        })
+
+    # -------------------------------------------------------------
     # Long-Read Phasing & Compound Heterozygosity API
     # -------------------------------------------------------------
     @app.route("/api/phasing/compound_het", methods=["GET"])

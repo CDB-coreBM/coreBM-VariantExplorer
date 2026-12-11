@@ -4,6 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{% block title %}Hospital Clínic | CoreBM Long-Read Variant Explorer{% endblock %}</title>
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='img/corebm_variant_explorer_logo.png') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/hospital_clinic.css') }}">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous">
   {% block head_extra %}{% endblock %}
@@ -14,12 +15,12 @@
       <div class="clinic-logo-pill" title="Hospital Clínic Barcelona · Centre de Diagnòstic Biomèdic (CDB)">
         <img src="{{ url_for('static', filename='img/clinic_cdb_logo.png') }}" alt="Clínic Barcelona · Centre de Diagnòstic Biomèdic" class="clinic-logo-img">
       </div>
-      <div>
-        <div class="brand-title">
-          <i class="fa-solid fa-dna" style="color: #00a896;"></i>
-          CoreBM Long-Read Variant Explorer
+      <div class="tool-brand-group">
+        <img src="{{ url_for('static', filename='img/corebm_variant_explorer_logo.png') }}" alt="CoreBM Long-Read Variant Explorer Logo" class="tool-logo-img" title="CoreBM Long-Read Variant Explorer">
+        <div>
+          <div class="brand-title">CoreBM Long-Read Variant Explorer</div>
+          <div class="brand-subtitle">Clinical Long-Read Interpretation &amp; Epigenetics (Oxford Nanopore)</div>
         </div>
-        <div class="brand-subtitle">Clinical Long-Read Interpretation &amp; Epigenetics (Oxford Nanopore)</div>
       </div>
     </div>
     
@@ -86,7 +87,7 @@
         <div class="sidebar-footer-info">
           <div><strong>Hospital Clínic de Barcelona</strong></div>
           <div style="color: #64748b;">Centre de Diagnòstic Biomèdic (CDB)</div>
-          <div style="color: #00a896; margin-top: 0.25rem;">v1.4.1-PROD (ONT R10.4.1)</div>
+          <div style="color: #00a896; margin-top: 0.25rem;">v1.5.0-PROD (ONT R10.4.1)</div>
         </div>
       </div>
     </nav>
@@ -136,6 +137,7 @@
 
   <!-- Core Scripts -->
   <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/qc_analytics.js') }}"></script>
   <script src="{{ url_for('static', filename='js/snv_table.js') }}"></script>
   <script src="{{ url_for('static', filename='js/sv_viewer.js') }}"></script>
   <script src="{{ url_for('static', filename='js/circos_viewer.js') }}"></script>

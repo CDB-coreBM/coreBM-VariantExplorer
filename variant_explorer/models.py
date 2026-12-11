@@ -289,6 +289,25 @@ def init_db(db_path: Optional[str] = None):
         )
     """)
 
+    # 9. Clinician ACMG/AMP Classification Override Audit Trail (ISO 15189)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS snv_acmg_audit (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            case_id INTEGER NOT NULL,
+            snv_id INTEGER NOT NULL,
+            previous_class TEXT,
+            new_class TEXT NOT NULL,
+            criteria_json TEXT NOT NULL,
+            bayesian_points INTEGER DEFAULT 0,
+            reviewer TEXT DEFAULT 'Clinical Geneticist',
+            rationale TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (case_id) REFERENCES cases(id) ON DELETE CASCADE,
+            FOREIGN KEY (snv_id) REFERENCES variants_snv(id) ON DELETE CASCADE
+        )
+    """)
+    cursor.execute("CREATE INDEX IF NOT EXISTS idx_snv_acmg_audit_snv ON snv_acmg_audit(snv_id);")
+
     # Indexes for sub-second filtering across millions of records
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_snv_case_pos ON variants_snv (case_id, chrom, pos)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_snv_case_gene ON variants_snv (case_id, gene_symbol)")

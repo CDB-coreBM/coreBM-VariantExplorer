@@ -2,7 +2,7 @@
 
 A modern, high-throughput clinical variant interpretation portal tailored for **Oxford Nanopore Technologies (ONT)** long-read sequencing data, incorporating **Hospital Clínic Barcelona** clinical aesthetics.
 
-## Key Capabilities (v1.4.1)
+## Key Capabilities (v1.5.0)
 - **Small Variants (SNVs & Indels)**: Native support for Clair3 and DeepVariant calls, including homopolymer error handling, read phasing (`PS`), automated ACMG/AMP 5-tier classification, and AMP/ASCO/CAP somatic tiering.
 - **Structural Variants (Table First & Interactive Circos)**: Default starting point is the tabular callset for high-density filtering of breakpoints, length, depth, and TR annotations, with one-click access to the **Interactive Circos Fusion Studio** for complex structural rearrangements (*BCR*::*ABL1*, *KMT2A*::*AFF1*, *EML4*::*ALK*).
 - **DNA Methylation & Epigenetics (Table First & Methylartist Studio)**: Ingests modkit 18-column `bedMethyl` and DMR tables with filterable metrics (Mean 5mC %, CpG counts, imprinting). Features an interactive switcher to the **Methylartist Epigenetic Studio** rendering Aggregate 5mC, Phased Haplotypes (HP1 vs HP2), Single-Read 5mC Segplots, and CpG island densities.

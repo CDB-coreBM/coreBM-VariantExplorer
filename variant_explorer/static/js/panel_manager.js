@@ -16,6 +16,7 @@ async function loadGenePanelsDropdown() {
     const snvSelect = document.getElementById('snvPanelFilter');
     const svSelect = document.getElementById('svPanelFilter');
     const methSelect = document.getElementById('methPanelFilter');
+    const qcCovSelect = document.getElementById('qcPanelCoverageSelect');
 
     const optionsHtml = ['<option value="">All Genes (Genome-wide)</option>'].concat(
       allPanelsCache.map((p) => {
@@ -24,6 +25,12 @@ async function loadGenePanelsDropdown() {
     ).join('');
 
     const methOptionsHtml = ['<option value="">Curated Clinical Loci (Default)</option>'].concat(
+      allPanelsCache.map((p) => {
+        return `<option value="${p.id}">${p.name} (${p.version_str || 'v1.0'} - ${p.gene_count || 0} genes)</option>`;
+      })
+    ).join('');
+
+    const qcCovOptionsHtml = ['<option value="">-- Select Virtual Gene Panel --</option>'].concat(
       allPanelsCache.map((p) => {
         return `<option value="${p.id}">${p.name} (${p.version_str || 'v1.0'} - ${p.gene_count || 0} genes)</option>`;
       })
@@ -43,6 +50,11 @@ async function loadGenePanelsDropdown() {
       const currentVal = methSelect.value;
       methSelect.innerHTML = methOptionsHtml;
       if (currentVal) methSelect.value = currentVal;
+    }
+    if (qcCovSelect) {
+      const currentVal = qcCovSelect.value;
+      qcCovSelect.innerHTML = qcCovOptionsHtml;
+      if (currentVal) qcCovSelect.value = currentVal;
     }
   } catch (err) {
     console.error('Error loading gene panels dropdown:', err);

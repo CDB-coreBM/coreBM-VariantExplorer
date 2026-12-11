@@ -60,22 +60,26 @@
   <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; margin-top: 1rem;">
     <!-- Card 4: Long-Read Haplotype Phasing QC -->
     <div class="filter-card">
-      <h4 class="drawer-section-title"><i class="fa-solid fa-link"></i> Long-Read Phasing & Assembly QC</h4>
+      <h4 class="drawer-section-title"><i class="fa-solid fa-link"></i> Long-Read Phasing &amp; Assembly QC</h4>
       <div class="drawer-kv-grid" style="margin-top: 0.5rem;">
-        <span class="drawer-kv-label">Phasing Status:</span>
-        <span class="drawer-kv-value" style="color: #10b981; font-weight: 700;"><i class="fa-solid fa-circle-check"></i> High-Continuity Phased</span>
-        <span class="drawer-kv-label">Phasing Engine:</span>
-        <span class="drawer-kv-value">LongPhase v1.7.3</span>
+        <span class="drawer-kv-label">Phase Block N50:</span>
+        <span class="drawer-kv-value" id="qcPhaseBlockN50" style="color: #0077b6; font-weight: 700;">-</span>
+        <span class="drawer-kv-label">Largest Phase Block:</span>
+        <span class="drawer-kv-value" id="qcMaxPhaseBlock">-</span>
+        <span class="drawer-kv-label">Phased Het SNVs:</span>
+        <span class="drawer-kv-value" id="qcPhasedHetPct" style="color: #059669; font-weight: 700;">-</span>
+        <span class="drawer-kv-label">Total Phase Blocks:</span>
+        <span class="drawer-kv-value" id="qcPhaseBlockCount">-</span>
         <span class="drawer-kv-label">Karyotype (CNV/Depth):</span>
         <span class="drawer-kv-value" id="qcKaryotype" style="font-weight: 700; color: var(--primary-navy);">-</span>
         <span class="drawer-kv-label">Mapping Efficiency:</span>
-        <span class="drawer-kv-value" id="qcMappedRate">99.88% (minimap2)</span>
+        <span class="drawer-kv-value" id="qcMappedRate">-</span>
       </div>
     </div>
 
     <!-- Card 5: Case & Sample Clinical Metadata -->
     <div class="filter-card">
-      <h4 class="drawer-section-title"><i class="fa-solid fa-id-card-clip"></i> Patient & Specimen Metadata</h4>
+      <h4 class="drawer-section-title"><i class="fa-solid fa-id-card-clip"></i> Patient &amp; Specimen Metadata</h4>
       <div class="drawer-kv-grid" style="margin-top: 0.5rem;">
         <span class="drawer-kv-label">Patient Name:</span>
         <span class="drawer-kv-value" id="qcPatientName">-</span>
@@ -86,6 +90,84 @@
         <span class="drawer-kv-label">Clinical Indication:</span>
         <span class="drawer-kv-value" id="qcIndication">-</span>
       </div>
+    </div>
+  </div>
+
+  <!-- Upgrade 1: Cohort QC Distribution Plots with Active Sample Vertical Red Marker -->
+  <div class="filter-card" style="margin-top: 1rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">
+      <div>
+        <h4 class="drawer-section-title" style="margin-bottom: 0.15rem;"><i class="fa-solid fa-chart-area" style="color: var(--clinical-blue);"></i> Cohort QC Benchmarking</h4>
+        <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0;">Active case position (<span style="color: #dc2626; font-weight: 700;">vertical red line</span>) compared against all analyzed cases in the database.</p>
+      </div>
+      <span id="qcCohortCountBadge" class="badge" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; font-size: 0.75rem;">Cohort: -</span>
+    </div>
+    <div id="qcCohortDistributionsContainer" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 0.9rem;">
+      <div style="text-align: center; color: #64748b; padding: 1.5rem; grid-column: 1 / -1;">Select a clinical case to compute cohort QC distributions.</div>
+    </div>
+  </div>
+
+  <!-- Upgrade 2: Per-Chromosome Coverage & Sex-Karyotype Ideogram Bar Chart -->
+  <div class="filter-card" style="margin-top: 1rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.65rem;">
+      <div>
+        <h4 class="drawer-section-title" style="margin-bottom: 0.15rem;"><i class="fa-solid fa-chart-column" style="color: var(--clinical-blue);"></i> Per-Chromosome Depth &amp; Sex-Karyotype Profile</h4>
+        <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0;">Authentic mean depth per chromosome from <code>mosdepth.summary.txt</code> with autosomal diploid median reference line.</p>
+      </div>
+      <span id="qcChromMedianBadge" class="badge" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 0.75rem;">Autosomal Median: -</span>
+    </div>
+    <div id="qcChromDepthContainer" style="width: 100%; overflow-x: auto;">
+      <div style="text-align: center; color: #64748b; padding: 1.5rem;">Select a clinical case to display per-chromosome coverage.</div>
+    </div>
+  </div>
+
+  <!-- Upgrade 4: Integrated Multi-Hit & Compound Heterozygosity Gene Card -->
+  <div class="filter-card" style="margin-top: 1rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.65rem;">
+      <div>
+        <h4 class="drawer-section-title" style="margin-bottom: 0.15rem;"><i class="fa-solid fa-layer-group" style="color: #d90429;"></i> Integrated Multi-Hit &amp; Compound Heterozygosity Candidates</h4>
+        <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0;">Cross-modal second-hit detector (SNV + SV + 5mC Hypermethylation + STR) and phased <em>in trans</em> compound heterozygous pairs.</p>
+      </div>
+      <span id="qcMultiHitBadge" class="badge" style="background: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; font-size: 0.75rem;">0 Multi-Hit Genes</span>
+    </div>
+    <div id="qcMultiHitContainer" style="max-height: 320px; overflow-y: auto;">
+      <div style="text-align: center; color: #64748b; padding: 1.25rem;">Select a clinical case to run multi-modal second-hit screening.</div>
+    </div>
+  </div>
+
+  <!-- Upgrade 6: Clinical Coverage & Sensitivity Audit per Virtual Gene Panel -->
+  <div class="filter-card" style="margin-top: 1rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; margin-bottom: 0.75rem;">
+      <div>
+        <h4 class="drawer-section-title" style="margin-bottom: 0.15rem;"><i class="fa-solid fa-shield-halved" style="color: #00a896;"></i> Virtual Gene Panel Coverage &amp; ISO 15189 Sensitivity Audit</h4>
+        <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0;">Per-gene Mean Depth, Min Depth, and % bases covered at &ge;15x / &ge;20x / &ge;30x from <code>mosdepth</code> BED tracks (lowest coverage sorted first).</p>
+      </div>
+      <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+        <select id="qcPanelCoverageSelect" style="padding: 0.35rem 0.6rem; border: 1px solid var(--border-color); border-radius: 6px; font-size: 0.82rem; background: #fff; color: var(--text-main); min-width: 240px;">
+          <option value="">-- Select Virtual Gene Panel --</option>
+        </select>
+        <button type="button" class="btn btn-primary" style="padding: 0.35rem 0.75rem; font-size: 0.8rem;" onclick="loadPanelCoverageAudit()">
+          <i class="fa-solid fa-magnifying-glass-chart"></i> Audit Panel
+        </button>
+      </div>
+    </div>
+    <div id="qcPanelCoverageSummary" style="display: none; gap: 0.6rem; flex-wrap: wrap; margin-bottom: 0.65rem;"></div>
+    <div id="qcPanelCoverageContainer" style="max-height: 300px; overflow-y: auto;">
+      <div style="text-align: center; color: #64748b; padding: 1.25rem; font-size: 0.84rem;">Select a Virtual Gene Panel above and click <strong>Audit Panel</strong> to evaluate clinical coverage completeness.</div>
+    </div>
+  </div>
+
+  <!-- Upgrade 7: Haplotype-Resolved Pharmacogenomics & Challenging Medical Genes (CMRG) -->
+  <div class="filter-card" style="margin-top: 1rem;">
+    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">
+      <div>
+        <h4 class="drawer-section-title" style="margin-bottom: 0.15rem;"><i class="fa-solid fa-pills" style="color: #7c3aed;"></i> Challenging Medical Genes (CMRG) &amp; Pharmacogenomics Quick-Review</h4>
+        <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0;">Long-read flagship loci difficult or blind to short-read sequencing (<code>CYP2D6</code>, <code>SMN1</code>, <code>GBA1</code>, <code>PKD1</code>, <code>HBA1/2</code>, <code>FMR1</code>).</p>
+      </div>
+      <span class="badge" style="background: #f5f3ff; color: #6d28d9; border: 1px solid #ddd6fe; font-size: 0.75rem;">7 Flagship Long-Read Loci</span>
+    </div>
+    <div id="qcCmrgPgxContainer" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 0.75rem;">
+      <div style="text-align: center; color: #64748b; padding: 1.25rem; grid-column: 1 / -1;">Select a clinical case to summarize CMRG &amp; PGx status.</div>
     </div>
   </div>
 </div>

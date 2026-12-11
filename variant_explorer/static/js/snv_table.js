@@ -225,40 +225,172 @@ function updateSnvStats(metricsOrVariants) {
   if (pPhased) pPhased.textContent = Number(phasedCount).toLocaleString();
 }
 
+const ACMG_OVERRIDE_POINTS = {
+  PVS1: 8,
+  PS1: 4, PS2: 4, PS3: 4, PS4: 4,
+  PM1: 2, PM2: 2, PM3: 2, PM4: 2, PM5: 2, PM6: 2,
+  PP1: 1, PP2: 1, PP3: 1, PP4: 1, PP5: 1,
+  BA1: -8,
+  BS1: -4, BS2: -4, BS3: -4, BS4: -4,
+  BP1: -1, BP2: -1, BP3: -1, BP4: -1, BP5: -1, BP6: -1, BP7: -1,
+};
+
+const ACMG_PATH_CODES = ['PVS1', 'PS1', 'PS2', 'PS3', 'PS4', 'PM1', 'PM2', 'PM3', 'PM4', 'PM5', 'PM6', 'PP1', 'PP2', 'PP3', 'PP4', 'PP5'];
+const ACMG_BENIGN_CODES = ['BA1', 'BS1', 'BS2', 'BS3', 'BS4', 'BP1', 'BP2', 'BP3', 'BP4', 'BP5', 'BP6', 'BP7'];
+let activeOverrideSelectedCodes = new Set();
+
+function computeLocalAcmgBayesian(codesSet) {
+  let pts = 0;
+  codesSet.forEach((c) => {
+    if (ACMG_OVERRIDE_POINTS[c] !== undefined) pts += ACMG_OVERRIDE_POINTS[c];
+  });
+  let tier = 'VUS';
+  if (codesSet.has('BA1') || pts <= -7) tier = 'Benign';
+  else if (pts <= -1) tier = 'Likely Benign';
+  else if (pts >= 10) tier = 'Pathogenic';
+  else if (pts >= 6) tier = 'Likely Pathogenic';
+  return { points: pts, tier };
+}
+
+function toggleAcmgOverrideChip(code, btnEl) {
+  if (activeOverrideSelectedCodes.has(code)) {
+    activeOverrideSelectedCodes.delete(code);
+    btnEl.classList.remove('active-path', 'active-benign');
+  } else {
+    activeOverrideSelectedCodes.add(code);
+    btnEl.classList.add(code.startsWith('P') ? 'active-path' : 'active-benign');
+  }
+  const preview = computeLocalAcmgBayesian(activeOverrideSelectedCodes);
+  const scoreEl = document.getElementById('acmgOverrideLivePreview');
+  if (scoreEl) {
+    scoreEl.innerHTML = `Projected: <strong>${preview.points > 0 ? '+' : ''}${preview.points} pts</strong> &rarr; ${getAcmgBadgeHtml(preview.tier)}`;
+  }
+}
+
+async function saveAcmgOverride(variantId) {
+  const reviewerEl = document.getElementById('acmgOverrideReviewer');
+  const rationaleEl = document.getElementById('acmgOverrideRationale');
+  const saveBtn = document.getElementById('acmgOverrideSaveBtn');
+  const reviewer = (reviewerEl && reviewerEl.value.trim()) || 'Clinical Geneticist';
+  const rationale = (rationaleEl && rationaleEl.value.trim()) || '';
+  const criteria = Array.from(activeOverrideSelectedCodes);
+
+  if (saveBtn) {
+    saveBtn.disabled = true;
+    saveBtn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
+  }
+
+  try {
+    const res = await fetch(`/api/variants/snv/${variantId}/acmg_override`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ criteria, reviewer, rationale }),
+    });
+    const data = await res.json();
+    if (!res.ok || data.status !== 'success') {
+      throw new Error(data.message || `HTTP ${res.status}`);
+    }
+
+    // Update local cached variant object
+    const target = snvData.find((item) => item.id == variantId);
+    if (target) {
+      target.acmg_class = data.acmg_class;
+      target.acmg_criteria = data.acmg_criteria;
+      target.acmg_score = data.bayesian_points;
+    }
+
+    if (typeof showToast === 'function') {
+      showToast(`ACMG classification updated to ${data.acmg_class} (${data.bayesian_points > 0 ? '+' : ''}${data.bayesian_points} pts)`, 'success');
+    }
+    loadSnvVariants(false);
+    inspectSnvDetail(variantId);
+  } catch (err) {
+    console.error('Failed to save ACMG override:', err);
+    if (typeof showToast === 'function') showToast(`Override failed: ${err.message}`, 'error');
+    if (saveBtn) {
+      saveBtn.disabled = false;
+      saveBtn.innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Save ACMG Override';
+    }
+  }
+}
+
 async function inspectSnvDetail(variantId) {
   const v = snvData.find((item) => item.id == variantId);
   if (!v) return;
 
-  // Fetch live Bayesian ACMG calculation from the backend
+  // Fetch live Bayesian ACMG calculation & clinician audit trail from the backend
   let acmgDetails = null;
+  let auditLog = [];
   try {
-    const res = await fetch(`/api/variants/snv/${variantId}/acmg_evidence`);
-    if (res.ok) {
-      const data = await res.json();
+    const [evRes, audRes] = await Promise.all([
+      fetch(`/api/variants/snv/${variantId}/acmg_evidence`),
+      fetch(`/api/variants/snv/${variantId}/acmg_audit`),
+    ]);
+    if (evRes.ok) {
+      const data = await evRes.json();
       acmgDetails = data.acmg_details;
     }
+    if (audRes.ok) {
+      const aData = await audRes.json();
+      auditLog = aData.audit_log || [];
+    }
   } catch (e) {
-    console.warn('Could not fetch ACMG Bayesian details:', e);
+    console.warn('Could not fetch ACMG Bayesian details/audit:', e);
   }
 
-  const criteriaList = (acmgDetails && acmgDetails.codes_applied) || (v.acmg_criteria || '').split(',').map((c) => c.trim()).filter(Boolean);
-  const criteriaHtml = criteriaList.length > 0 
+  const dbCriteria = (v.acmg_criteria || '').split(',').map((c) => c.trim().toUpperCase()).filter(Boolean);
+  const criteriaList = dbCriteria.length > 0
+    ? dbCriteria
+    : ((acmgDetails && acmgDetails.codes_applied) || []);
+  activeOverrideSelectedCodes = new Set(criteriaList.filter((c) => ACMG_OVERRIDE_POINTS[c] !== undefined));
+
+  const criteriaHtml = criteriaList.length > 0
     ? criteriaList.map((c) => `<span class="criteria-pill ${c.startsWith('P') ? 'strong' : 'benign'}">${c}</span>`).join(' ')
     : '<span style="color: var(--text-muted); font-size: 0.8rem;">No automated criteria triggered</span>';
 
   let evidenceDetailsHtml = '';
   if (acmgDetails && acmgDetails.evidence && acmgDetails.evidence.length > 0) {
     evidenceDetailsHtml = `
-      <div style="margin-top: 0.5rem; background: #0f172a; padding: 0.65rem; border-radius: 6px; border: 1px solid #1e293b;">
-        <div style="font-size: 0.75rem; color: #38bdf8; font-weight: 700; margin-bottom: 0.35rem;">
-          Tavtigian Bayesian Scoring: Total Points = <span style="color:#f59e0b; font-size:0.9rem;">${acmgDetails.total_points > 0 ? '+' : ''}${acmgDetails.total_points}</span> | OddsPath = <span style="color:#10b981;">${acmgDetails.odds_pathogenicity}:1</span>
+      <div style="margin-top: 0.5rem; background: #f8fafc; padding: 0.65rem; border-radius: 6px; border: 1px solid #cbd5e1;">
+        <div style="font-size: 0.76rem; color: #0b2545; font-weight: 700; margin-bottom: 0.35rem;">
+          Tavtigian Bayesian Scoring: Total Points = <span style="color:#b45309; font-size:0.88rem;">${acmgDetails.total_points > 0 ? '+' : ''}${acmgDetails.total_points}</span> | OddsPath = <span style="color:#059669;">${acmgDetails.odds_pathogenicity}:1</span>
         </div>
-        <ul style="margin: 0; padding-left: 1.1rem; font-size: 0.75rem; color: #cbd5e1; line-height: 1.4;">
+        <ul style="margin: 0; padding-left: 1.1rem; font-size: 0.75rem; color: #334155; line-height: 1.45;">
           ${acmgDetails.evidence.map(e => `<li><strong>${e.code}</strong> (${e.points > 0 ? '+' : ''}${e.points} pts): ${e.desc}</li>`).join('')}
         </ul>
       </div>
     `;
   }
+
+  const livePrev = computeLocalAcmgBayesian(activeOverrideSelectedCodes);
+  const pathChipsHtml = ACMG_PATH_CODES.map((code) => {
+    const active = activeOverrideSelectedCodes.has(code) ? 'active-path' : '';
+    return `<button type="button" class="acmg-chip-btn ${active}" onclick="toggleAcmgOverrideChip('${code}', this)">${code} (+${ACMG_OVERRIDE_POINTS[code]})</button>`;
+  }).join('');
+  const benignChipsHtml = ACMG_BENIGN_CODES.map((code) => {
+    const active = activeOverrideSelectedCodes.has(code) ? 'active-benign' : '';
+    return `<button type="button" class="acmg-chip-btn ${active}" onclick="toggleAcmgOverrideChip('${code}', this)">${code} (${ACMG_OVERRIDE_POINTS[code]})</button>`;
+  }).join('');
+
+  const auditHtml = auditLog.length > 0
+    ? `
+      <div style="margin-top:0.6rem; border-top:1px solid #e2e8f0; padding-top:0.5rem;">
+        <div style="font-size:0.74rem; font-weight:700; color:#475569; margin-bottom:0.3rem;"><i class="fa-solid fa-clock-rotate-left"></i> Clinician Audit Trail (${auditLog.length})</div>
+        <div style="display:flex; flex-direction:column; gap:0.35rem; max-height:130px; overflow-y:auto;">
+          ${auditLog.map((a) => `
+            <div style="background:#ffffff; border:1px solid #e2e8f0; border-radius:4px; padding:0.4rem 0.55rem; font-size:0.73rem; color:#334155;">
+              <div style="display:flex; justify-content:space-between; gap:0.4rem;">
+                <strong>${a.reviewer || 'Clinician'}</strong>
+                <span style="color:#64748b;">${a.created_at || ''}</span>
+              </div>
+              <div>${a.previous_class || 'VUS'} &rarr; <strong>${a.new_class}</strong> (${a.bayesian_points > 0 ? '+' : ''}${a.bayesian_points} pts) · <code>${a.new_criteria || 'None'}</code></div>
+              ${a.rationale ? `<div style="color:#475569; font-style:italic; margin-top:0.15rem;">"${a.rationale}"</div>` : ''}
+            </div>
+          `).join('')}
+        </div>
+      </div>
+    `
+    : '';
 
   const hgvsP = v.hgvs_p || v.hgvsp || '-';
   const hgvsC = v.hgvs_c || v.hgvsc || '-';
@@ -275,7 +407,7 @@ async function inspectSnvDetail(variantId) {
         <span class="drawer-kv-label">HGVS cDNA:</span>
         <span class="drawer-kv-value" style="font-family: monospace;">${hgvsC}</span>
         <span class="drawer-kv-label">ACMG 5-Tier:</span>
-        <span class="drawer-kv-value">${getAcmgBadgeHtml((acmgDetails && acmgDetails.classification) || v.acmg_class)}</span>
+        <span class="drawer-kv-value">${getAcmgBadgeHtml(v.acmg_class || (acmgDetails && acmgDetails.classification))}</span>
         <span class="drawer-kv-label">Somatic Tier:</span>
         <span class="drawer-kv-value">${getSomaticTierBadgeHtml(v.somatic_tier)}</span>
         <span class="drawer-kv-label">ClinVar:</span>
@@ -294,6 +426,26 @@ async function inspectSnvDetail(variantId) {
         ${v.acmg_explanation || `Automated ACMG rules triggered: ${v.acmg_criteria || 'None'}. Bayesian Score: ${v.acmg_score || 0}.`}
       </p>
       `}
+      <div class="acmg-override-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.4rem;">
+          <strong style="font-size:0.78rem; color:#0b2545;"><i class="fa-solid fa-sliders"></i> Interactive ACMG/AMP Criteria Override</strong>
+          <span id="acmgOverrideLivePreview" style="font-size:0.75rem; color:#334155;">Projected: <strong>${livePrev.points > 0 ? '+' : ''}${livePrev.points} pts</strong> &rarr; ${getAcmgBadgeHtml(livePrev.tier)}</span>
+        </div>
+        <div style="font-size:0.7rem; font-weight:700; color:#b91c1c; margin-top:0.4rem;">Pathogenic Criteria</div>
+        <div class="acmg-chip-grid">${pathChipsHtml}</div>
+        <div style="font-size:0.7rem; font-weight:700; color:#047857; margin-top:0.25rem;">Benign Criteria</div>
+        <div class="acmg-chip-grid">${benignChipsHtml}</div>
+        <div style="display:grid; grid-template-columns: 1fr 1.6fr; gap:0.4rem; margin-top:0.45rem;">
+          <input type="text" id="acmgOverrideReviewer" placeholder="Reviewer (e.g. Dr. Garcia)" style="padding:0.32rem 0.5rem; border:1px solid #cbd5e1; border-radius:4px; font-size:0.76rem; background:#fff; color:#1e293b;">
+          <input type="text" id="acmgOverrideRationale" placeholder="Clinical rationale (e.g. de novo confirmed, segregation)" style="padding:0.32rem 0.5rem; border:1px solid #cbd5e1; border-radius:4px; font-size:0.76rem; background:#fff; color:#1e293b;">
+        </div>
+        <div style="margin-top:0.5rem; display:flex; justify-content:flex-end;">
+          <button type="button" id="acmgOverrideSaveBtn" class="btn btn-primary" style="padding:0.3rem 0.7rem; font-size:0.76rem;" onclick="saveAcmgOverride(${v.id})">
+            <i class="fa-solid fa-floppy-disk"></i> Save ACMG Override
+          </button>
+        </div>
+        ${auditHtml}
+      </div>
     </div>
 
     <div class="drawer-section">

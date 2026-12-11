@@ -402,6 +402,9 @@ document.addEventListener('DOMContentLoaded', () => {
 async function loadCaseQcAndPhasing() {
   if (!AppState.activeCaseId) return;
   const requestedCaseId = AppState.activeCaseId;
+  if (typeof loadQcAnalytics === 'function') {
+    loadQcAnalytics(requestedCaseId);
+  }
   const repContainer = document.getElementById('repeatsTableContainer');
 
   // Fetch Tandem Repeat Expansions (TRGT / Straglr long-read assay)
