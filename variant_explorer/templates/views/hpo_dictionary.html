@@ -1,12 +1,12 @@
-<!-- Clinical Dictionaries & HPO Phenotype-to-Gene Catalog View -->
+<!-- Clinical Dictionaries & Virtual Gene Panels View -->
 <div class="view-section" id="hpo-view">
   <div class="case-summary-card">
     <div>
       <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--primary-navy);">
-        <i class="fa-solid fa-book-medical" style="color: var(--clinical-blue);"></i> Clinical Dictionaries — Human Phenotype Ontology (HPO)
+        <i class="fa-solid fa-book-medical" style="color: var(--clinical-blue);"></i> Clinical Dictionaries &amp; Virtual Gene Panels
       </h3>
       <p style="font-size: 0.82rem; color: var(--text-muted);">
-        Browse and search the complete official JAX Human Phenotype Ontology (HPO) phenotype-to-gene catalog. Search by HPO ID (<code>HP:0001250</code>), phenotype name (<code>Seizure</code>), or gene symbol (<code>SCN1A</code>).
+        Consult the official JAX Human Phenotype Ontology (HPO) catalog, combine multiple HPO terms or genes (Sum/Union or Overlap/Intersection), and manage versioned Virtual Gene Panels.
       </p>
     </div>
     <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
@@ -14,56 +14,126 @@
     </div>
   </div>
 
-  <!-- Search Bar -->
-  <div class="filter-card" style="margin-bottom: 1rem;">
-    <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
-      <div style="flex: 1; min-width: 260px; position: relative;">
-        <input type="text" id="hpoDictSearchInput" class="filter-control" style="width: 100%; padding-left: 2rem;" placeholder="Search HPO ID (HP:0001250), phenotype (Cardiomyopathy, Ataxia), or gene (BRCA1, TP53)...">
-        <i class="fa-solid fa-magnifying-glass" style="position: absolute; left: 0.7rem; top: 50%; transform: translateY(-50%); color: #64748b; font-size: 0.82rem;"></i>
-      </div>
-      <button type="button" class="btn btn-primary" onclick="searchHpoDictionary(0)">
-        <i class="fa-solid fa-search"></i> Search
-      </button>
-      <button type="button" class="btn btn-secondary" onclick="resetHpoDictionarySearch()">
-        <i class="fa-solid fa-rotate-left"></i> Reset
-      </button>
-    </div>
-    <div id="hpoDictResultSummary" style="margin-top: 0.5rem; font-size: 0.78rem; color: #475569;"></div>
+  <!-- Sub-tab Switcher: HPO Dictionary vs Virtual Gene Panels -->
+  <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem;">
+    <button type="button" id="dictTabHpoBtn" class="btn btn-primary" style="font-size: 0.82rem; font-weight: 700;" onclick="switchDictTab('hpo')">
+      <i class="fa-solid fa-stethoscope"></i> HPO Phenotype-to-Gene Dictionary
+    </button>
+    <button type="button" id="dictTabPanelsBtn" class="btn btn-secondary" style="font-size: 0.82rem; font-weight: 700;" onclick="switchDictTab('panels')">
+      <i class="fa-solid fa-layer-group"></i> Virtual Gene Panels
+    </button>
   </div>
 
-  <!-- Split Master-Detail Dictionary Layout -->
-  <div style="display: grid; grid-template-columns: minmax(340px, 1.3fr) minmax(300px, 1fr); gap: 1rem; align-items: start;">
-    <!-- Left: HPO Term Results Table -->
-    <div class="filter-card" style="padding: 0; overflow: hidden;">
-      <div style="max-height: 540px; overflow-y: auto;">
-        <table class="clinic-table" style="font-size: 0.82rem; margin: 0;">
-          <thead>
-            <tr>
-              <th style="width: 115px;">HPO ID</th>
-              <th>Phenotype Term</th>
-              <th style="width: 85px;">Genes</th>
-              <th>Preview Genes</th>
-            </tr>
-          </thead>
-          <tbody id="hpoDictTableBody">
-            <tr><td colspan="4" style="text-align: center; padding: 2rem; color: #64748b;">Loading HPO dictionary...</td></tr>
-          </tbody>
-        </table>
+  <!-- =============================================================== -->
+  <!-- TAB 1: HPO PHENOTYPE-TO-GENE DICTIONARY                         -->
+  <!-- =============================================================== -->
+  <div id="dictHpoSection">
+    <!-- Additive Multi-HPO / Multi-Gene Query Builder -->
+    <div class="filter-card" style="margin-bottom: 1rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.55rem;">
+        <div style="font-size: 0.82rem; font-weight: 700; color: var(--primary-navy);">
+          <i class="fa-solid fa-plus-circle" style="color: var(--clinical-blue);"></i> Additive Phenotype &amp; Gene Builder
+        </div>
+        <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+          <span style="font-size: 0.76rem; font-weight: 600; color: #475569;">Combination Mode:</span>
+          <div style="display: inline-flex; border: 1px solid #cbd5e1; border-radius: 6px; overflow: hidden;">
+            <button type="button" id="hpoModeUnionBtn" class="btn btn-primary" style="border-radius: 0; padding: 0.2rem 0.6rem; font-size: 0.74rem;" onclick="setDictCombineMode('union')">
+              Sum / Union (OR)
+            </button>
+            <button type="button" id="hpoModeIntersectBtn" class="btn btn-secondary" style="border-radius: 0; border: none; padding: 0.2rem 0.6rem; font-size: 0.74rem;" onclick="setDictCombineMode('intersection')">
+              Overlap / Intersection (AND)
+            </button>
+          </div>
+          <button type="button" class="btn btn-secondary" style="padding: 0.2rem 0.55rem; font-size: 0.74rem;" onclick="clearDictBuilder()">
+            <i class="fa-solid fa-trash-can"></i> Clear All
+          </button>
+        </div>
       </div>
-      <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.6rem 0.85rem; border-top: 1px solid var(--border-color); background: #f8fafc; font-size: 0.78rem;">
-        <span id="hpoDictPageInfo" style="color: #475569;">Page 1</span>
-        <div style="display: flex; gap: 0.4rem;">
-          <button type="button" id="hpoDictPrevBtn" class="btn btn-secondary" style="padding: 0.2rem 0.6rem; font-size: 0.76rem;" onclick="prevHpoDictPage()">Prev</button>
-          <button type="button" id="hpoDictNextBtn" class="btn btn-secondary" style="padding: 0.2rem 0.6rem; font-size: 0.76rem;" onclick="nextHpoDictPage()">Next</button>
+
+      <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+        <div style="flex: 1; min-width: 260px; position: relative;">
+          <input type="text" id="hpoBuilderInput" class="filter-control" style="width: 100%;" placeholder="Add HPO term (e.g. Seizure, HP:0001250) or type a gene symbol (e.g. SCN1A) and press Enter..." autocomplete="off">
+          <div id="hpoBuilderDropdown" class="hpo-dropdown-menu" style="width: 100%; max-width: 520px;"></div>
+        </div>
+        <button type="button" class="btn btn-secondary" style="font-size: 0.78rem; padding: 0.35rem 0.7rem;" onclick="addGeneFromBuilderInput()">
+          <i class="fa-solid fa-dna"></i> Add Gene
+        </button>
+      </div>
+      <div id="hpoBuilderChips" class="hpo-chips-bar" style="margin-top: 0.55rem;"></div>
+    </div>
+
+    <!-- Split Master-Detail Dictionary Layout -->
+    <div style="display: grid; grid-template-columns: minmax(340px, 1.25fr) minmax(320px, 1fr); gap: 1rem; align-items: start;">
+      <!-- Left: HPO Catalog Search & Table -->
+      <div class="filter-card" style="padding: 0; overflow: hidden;">
+        <div style="padding: 0.65rem 0.85rem; border-bottom: 1px solid var(--border-color); background: #f8fafc; display: flex; gap: 0.5rem; align-items: center;">
+          <input type="text" id="hpoDictSearchInput" class="filter-control" style="flex: 1;" placeholder="Browse catalog by HPO ID, phenotype, or gene...">
+          <button type="button" class="btn btn-primary" style="padding: 0.3rem 0.65rem; font-size: 0.78rem;" onclick="searchHpoDictionary(0)">
+            <i class="fa-solid fa-search"></i>
+          </button>
+          <button type="button" class="btn btn-secondary" style="padding: 0.3rem 0.6rem; font-size: 0.78rem;" onclick="resetHpoDictionarySearch()">
+            <i class="fa-solid fa-rotate-left"></i>
+          </button>
+        </div>
+        <div id="hpoDictResultSummary" style="padding: 0.4rem 0.85rem; font-size: 0.75rem; color: #475569; border-bottom: 1px solid #f1f5f9;"></div>
+        <div style="max-height: 490px; overflow-y: auto;">
+          <table class="clinic-table" style="font-size: 0.81rem; margin: 0;">
+            <thead>
+              <tr>
+                <th style="width: 108px;">HPO ID</th>
+                <th>Phenotype Term</th>
+                <th style="width: 72px;">Genes</th>
+                <th style="width: 68px;">Add</th>
+              </tr>
+            </thead>
+            <tbody id="hpoDictTableBody">
+              <tr><td colspan="4" style="text-align: center; padding: 2rem; color: #64748b;">Loading HPO dictionary...</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.55rem 0.85rem; border-top: 1px solid var(--border-color); background: #f8fafc; font-size: 0.76rem;">
+          <span id="hpoDictPageInfo" style="color: #475569;">Page 1</span>
+          <div style="display: flex; gap: 0.4rem;">
+            <button type="button" id="hpoDictPrevBtn" class="btn btn-secondary" style="padding: 0.18rem 0.55rem; font-size: 0.74rem;" onclick="prevHpoDictPage()">Prev</button>
+            <button type="button" id="hpoDictNextBtn" class="btn btn-secondary" style="padding: 0.18rem 0.55rem; font-size: 0.74rem;" onclick="nextHpoDictPage()">Next</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Combined / Selected Gene List with Live Search & Sort -->
+      <div class="filter-card" id="hpoDictDetailCard" style="min-height: 360px;">
+        <div style="text-align: center; color: #64748b; padding: 2.5rem 1rem; font-size: 0.84rem;">
+          <i class="fa-solid fa-hand-pointer" style="font-size: 1.6rem; color: #94a3b8; display: block; margin-bottom: 0.5rem;"></i>
+          Add one or more HPO terms or genes above (or click any row on the left) to inspect, search, and sort the resulting gene set.
         </div>
       </div>
     </div>
+  </div>
 
-    <!-- Right: Selected HPO Term Full Gene List & Quick Apply -->
-    <div class="filter-card" id="hpoDictDetailCard" style="min-height: 280px;">
-      <div style="text-align: center; color: #64748b; padding: 2.5rem 1rem; font-size: 0.84rem;">
-        <i class="fa-solid fa-hand-pointer" style="font-size: 1.6rem; color: #94a3b8; display: block; margin-bottom: 0.5rem;"></i>
-        Click any HPO term on the left to inspect its complete associated gene list and apply it directly as a filter in SNVs, SVs, or DNA Methylation.
+  <!-- =============================================================== -->
+  <!-- TAB 2: VIRTUAL GENE PANELS CONSULTATION & MANAGEMENT            -->
+  <!-- =============================================================== -->
+  <div id="dictPanelsSection" style="display: none;">
+    <div class="filter-card" style="margin-bottom: 1rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.65rem;">
+        <div>
+          <h4 class="drawer-section-title" style="margin-bottom: 0.15rem;"><i class="fa-solid fa-layer-group" style="color: var(--clinical-blue);"></i> Versioned Clinical Virtual Gene Panels</h4>
+          <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0;">Inspect active gene lists, search genes inside panels, or launch the Panel Editor to create/modify versions.</p>
+        </div>
+        <button type="button" class="btn btn-primary" style="font-size: 0.8rem;" onclick="openGenePanelModal()">
+          <i class="fa-solid fa-sliders"></i> Create / Modify Panels &amp; Versions
+        </button>
+      </div>
+    </div>
+
+    <div style="display: grid; grid-template-columns: minmax(280px, 0.9fr) minmax(360px, 1.3fr); gap: 1rem; align-items: start;">
+      <div class="filter-card" id="dictPanelsListContainer" style="display: flex; flex-direction: column; gap: 0.5rem; max-height: 540px; overflow-y: auto;">
+        <div style="text-align: center; color: #64748b; padding: 1.5rem;">Loading virtual gene panels...</div>
+      </div>
+      <div class="filter-card" id="dictPanelDetailContainer" style="min-height: 300px;">
+        <div style="text-align: center; color: #64748b; padding: 2.5rem 1rem; font-size: 0.84rem;">
+          Select a Virtual Gene Panel on the left to inspect its curated genes and version history.
+        </div>
       </div>
     </div>
   </div>

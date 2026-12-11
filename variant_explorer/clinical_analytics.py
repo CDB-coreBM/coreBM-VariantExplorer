@@ -669,14 +669,37 @@ def fetch_mane_transcript_exons(gene_symbol: str) -> Optional[Dict[str, Any]]:
     result: Optional[Dict[str, Any]] = None
     try:
         url = f"https://rest.ensembl.org/lookup/symbol/homo_sapiens/{sym}?expand=1;mane=1"
-        req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "coreBM-VariantExplorer/1.5"})
-        with urllib.request.urlopen(req, timeout=8) as resp:
+        req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "coreBM-VariantExplorer/1.6"})
+        with urllib.request.urlopen(req, timeout=15) as resp:
             payload = _json.loads(resp.read().decode("utf-8"))
 
         raw_chrom = str(payload.get("seq_region_name") or "")
         chrom = raw_chrom if raw_chrom.startswith("chr") else f"chr{raw_chrom}"
         strand = int(payload.get("strand") or 1)
         transcripts_raw = payload.get("Transcript") or []
+
+        def _build_tx(tr_obj, mane_lbl, refseq_val):
+            raw_exons = tr_obj.get("Exon") or []
+            raw_exons.sort(key=lambda e: int(e["start"]), reverse=(strand == -1))
+            exons_list = [
+                {
+                    "exon_number": idx + 1,
+                    "exon_id": e.get("id", f"Exon_{idx + 1}"),
+                    "start": int(e["start"]),
+                    "end": int(e["end"]),
+                    "length": max(1, int(e["end"]) - int(e["start"]) + 1),
+                }
+                for idx, e in enumerate(raw_exons)
+            ]
+            return {
+                "transcript_id": tr_obj.get("id", ""),
+                "refseq_id": refseq_val,
+                "mane_type": mane_lbl,
+                "start": int(tr_obj.get("start") or payload.get("start") or 0),
+                "end": int(tr_obj.get("end") or payload.get("end") or 0),
+                "exon_count": len(exons_list),
+                "exons": exons_list,
+            }
 
         selected = []
         for tr in transcripts_raw:
@@ -696,33 +719,18 @@ def fetch_mane_transcript_exons(gene_symbol: str) -> Optional[Dict[str, Any]]:
                 mane_type = "Canonical (Ensembl)"
 
             if mane_type:
-                raw_exons = tr.get("Exon") or []
-                # Order in biological 5'->3' transcription order
-                raw_exons.sort(key=lambda e: int(e["start"]), reverse=(strand == -1))
-                exons = [
-                    {
-                        "exon_number": idx + 1,
-                        "exon_id": e.get("id", f"Exon_{idx + 1}"),
-                        "start": int(e["start"]),
-                        "end": int(e["end"]),
-                        "length": max(1, int(e["end"]) - int(e["start"]) + 1),
-                    }
-                    for idx, e in enumerate(raw_exons)
-                ]
-                selected.append({
-                    "transcript_id": tr.get("id", ""),
-                    "refseq_id": refseq_id,
-                    "mane_type": mane_type,
-                    "start": int(tr.get("start") or payload.get("start") or 0),
-                    "end": int(tr.get("end") or payload.get("end") or 0),
-                    "exon_count": len(exons),
-                    "exons": exons,
-                })
+                selected.append(_build_tx(tr, mane_type, refseq_id))
+
+        # Fallback to longest transcript with exons if neither MANE nor is_canonical was flagged
+        if not selected and transcripts_raw:
+            with_exons = [t for t in transcripts_raw if t.get("Exon")]
+            if with_exons:
+                longest = max(with_exons, key=lambda t: len(t.get("Exon") or []))
+                selected.append(_build_tx(longest, "Primary Transcript (Ensembl)", None))
 
         # Sort so MANE Select is first, MANE Plus Clinical second
         priority_map = {"MANE Select": 0, "MANE Plus Clinical": 1, "Canonical (Ensembl)": 2}
         selected.sort(key=lambda x: priority_map.get(x["mane_type"], 3))
-        # Deduplicate if canonical was already MANE Select
         if any(t["mane_type"] == "MANE Select" for t in selected):
             selected = [t for t in selected if t["mane_type"] in ("MANE Select", "MANE Plus Clinical")]
 
@@ -794,8 +802,9 @@ def compute_gene_exon_coverage(
     conn: sqlite3.Connection,
 ) -> Dict[str, Any]:
     """
-    Computes exon-level coverage metrics (Mean Depth, Min Depth, % >=15x, >=20x, >=30x)
-    for MANE Select and MANE Plus Clinical transcripts using the case's mosdepth BED tracks.
+    Computes exact 1-bp exon-level coverage metrics (Mean Depth, Min Depth, % >=15x, >=20x, >=30x)
+    for MANE Select and MANE Plus Clinical transcripts directly from the case's indexed CRAM/BAM
+    via pysam (falling back to mosdepth BED tracks if no alignment file is registered).
     """
     sym = (gene_symbol or "").strip().upper()
     gene_model = fetch_mane_transcript_exons(sym)
@@ -806,141 +815,211 @@ def compute_gene_exon_coverage(
             "message": f"Could not resolve MANE Select transcript exon coordinates for '{sym}'.",
         }
 
-    sample_dir = resolve_case_epi2me_dir(case_id, conn)
-    if not sample_dir:
-        return {
-            "available": False,
-            "gene_symbol": sym,
-            "message": "No mosdepth coverage files registered for this case.",
-        }
-
-    regions_files = sorted(glob.glob(os.path.join(sample_dir, "*.regions.bed.gz")))
-    thresh_files = sorted(glob.glob(os.path.join(sample_dir, "*.thresholds.bed.gz")))
-    if not regions_files and not thresh_files:
-        return {
-            "available": False,
-            "gene_symbol": sym,
-            "message": "mosdepth regions/thresholds BED files not found in EPI2ME directory.",
-        }
-
     chrom = gene_model["chrom"]
     g_start = int(gene_model["start"])
     g_end = int(gene_model["end"])
 
-    # Collect mosdepth bins overlapping the gene span once
-    region_bins: List[Tuple[int, int, float]] = []
-    if regions_files:
-        with gzip.open(regions_files[0], "rt", encoding="utf-8", errors="ignore") as f:
-            for line in f:
-                if not line or line.startswith("#"):
-                    continue
-                parts = line.split("\t")
-                if len(parts) < 4 or parts[0] != chrom:
-                    continue
-                try:
-                    s, e, d = int(parts[1]), int(parts[2]), float(parts[3])
-                except ValueError:
-                    continue
-                if e >= g_start and s <= g_end:
-                    region_bins.append((s, e, d))
+    # 1. Try exact 1-bp alignment depth directly from indexed CRAM or BAM (pysam)
+    cur = conn.cursor()
+    cur.execute("SELECT file_type, file_path FROM sample_files WHERE case_id = ?", (case_id,))
+    fmap = {r["file_type"]: r["file_path"] for r in cur.fetchall() if r["file_path"]}
 
+    aln_path = fmap.get("cram") or fmap.get("bam")
+    ref_path = fmap.get("reference_fasta")
+    if aln_path and aln_path.endswith(".cram") and (not ref_path or not os.path.isfile(ref_path)):
+        # Fall back to any registered GRCh38 reference_fasta in DB
+        cur.execute("SELECT file_path FROM sample_files WHERE file_type = 'reference_fasta' LIMIT 1")
+        rr = cur.fetchone()
+        if rr and rr["file_path"] and os.path.isfile(rr["file_path"]):
+            ref_path = rr["file_path"]
+
+    use_pysam = False
+    aln_file = None
+    if aln_path and os.path.isfile(aln_path):
+        try:
+            import pysam
+            import numpy as np
+            if aln_path.endswith(".cram") and ref_path and os.path.isfile(ref_path):
+                aln_file = pysam.AlignmentFile(aln_path, "rc", reference_filename=ref_path)
+                use_pysam = True
+            elif aln_path.endswith(".bam"):
+                aln_file = pysam.AlignmentFile(aln_path, "rb")
+                use_pysam = True
+        except Exception:
+            use_pysam = False
+            aln_file = None
+
+    region_bins: List[Tuple[int, int, float]] = []
     thresh_bins: List[Tuple[int, int, int, int, int]] = []
-    if thresh_files:
-        with gzip.open(thresh_files[0], "rt", encoding="utf-8", errors="ignore") as f:
-            idx_15 = idx_20 = idx_30 = -1
-            for line in f:
-                if line.startswith("#"):
-                    hdr = [h.strip().upper() for h in line.lstrip("#").strip().split("\t")]
-                    if "15X" in hdr: idx_15 = hdr.index("15X")
-                    if "20X" in hdr: idx_20 = hdr.index("20X")
-                    if "30X" in hdr: idx_30 = hdr.index("30X")
-                    continue
-                parts = line.split("\t")
-                if len(parts) < 5 or parts[0] != chrom:
-                    continue
-                try:
-                    s, e = int(parts[1]), int(parts[2])
-                except ValueError:
-                    continue
-                if e >= g_start and s <= g_end:
-                    b15 = int(parts[idx_15]) if 0 <= idx_15 < len(parts) else 0
-                    b20 = int(parts[idx_20]) if 0 <= idx_20 < len(parts) else 0
-                    b30 = int(parts[idx_30]) if 0 <= idx_30 < len(parts) else 0
-                    thresh_bins.append((s, e, b15, b20, b30))
+    coverage_source = "Exact 1-bp Alignment Depth (CRAM/BAM)"
+
+    if not use_pysam:
+        coverage_source = "mosdepth Window Estimate (no CRAM/BAM registered)"
+        sample_dir = resolve_case_epi2me_dir(case_id, conn)
+        if not sample_dir:
+            return {
+                "available": False,
+                "gene_symbol": sym,
+                "message": "No CRAM/BAM or mosdepth coverage files registered for this case.",
+            }
+        regions_files = sorted(glob.glob(os.path.join(sample_dir, "*.regions.bed.gz")))
+        thresh_files = sorted(glob.glob(os.path.join(sample_dir, "*.thresholds.bed.gz")))
+        if not regions_files and not thresh_files:
+            return {
+                "available": False,
+                "gene_symbol": sym,
+                "message": "No CRAM/BAM or mosdepth regions/thresholds BED files found for this case.",
+            }
+        if regions_files:
+            with gzip.open(regions_files[0], "rt", encoding="utf-8", errors="ignore") as f:
+                for line in f:
+                    if not line or line.startswith("#"):
+                        continue
+                    parts = line.split("\t")
+                    if len(parts) < 4 or parts[0] != chrom:
+                        continue
+                    try:
+                        s, e, d = int(parts[1]), int(parts[2]), float(parts[3])
+                    except ValueError:
+                        continue
+                    if e >= g_start and s <= g_end:
+                        region_bins.append((s, e, d))
+        if thresh_files:
+            with gzip.open(thresh_files[0], "rt", encoding="utf-8", errors="ignore") as f:
+                idx_15 = idx_20 = idx_30 = -1
+                for line in f:
+                    if line.startswith("#"):
+                        hdr = [h.strip().upper() for h in line.lstrip("#").strip().split("\t")]
+                        if "15X" in hdr: idx_15 = hdr.index("15X")
+                        if "20X" in hdr: idx_20 = hdr.index("20X")
+                        if "30X" in hdr: idx_30 = hdr.index("30X")
+                        continue
+                    parts = line.split("\t")
+                    if len(parts) < 5 or parts[0] != chrom:
+                        continue
+                    try:
+                        s, e = int(parts[1]), int(parts[2])
+                    except ValueError:
+                        continue
+                    if e >= g_start and s <= g_end:
+                        b15 = int(parts[idx_15]) if 0 <= idx_15 < len(parts) else 0
+                        b20 = int(parts[idx_20]) if 0 <= idx_20 < len(parts) else 0
+                        b30 = int(parts[idx_30]) if 0 <= idx_30 < len(parts) else 0
+                        thresh_bins.append((s, e, b15, b20, b30))
+
+    # Optional single-seek coverage vector if gene span <= 150 kb (5x faster for CRAM!)
+    gene_cov_arr = None
+    gene_cov_offset = g_start - 1
+    if use_pysam and aln_file is not None and (g_end - g_start) <= 150_000:
+        try:
+            import numpy as np
+            gene_cov_arr = np.sum(
+                aln_file.count_coverage(chrom, max(0, g_start - 1), g_end, quality_threshold=0),
+                axis=0,
+            )
+            gene_cov_offset = max(0, g_start - 1)
+        except Exception:
+            gene_cov_arr = None
 
     enriched_transcripts = []
-    for tr in gene_model["transcripts"]:
-        ex_rows = []
-        pass_c = border_c = low_c = 0
-        low_exon_labels = []
+    try:
+        for tr in gene_model["transcripts"]:
+            ex_rows = []
+            pass_c = border_c = low_c = 0
+            low_exon_labels = []
 
-        for ex in tr["exons"]:
-            es, ee = ex["start"], ex["end"]
-            depths = [d for (bs, be, d) in region_bins if be >= es and bs <= ee]
-            mean_d = round(sum(depths) / len(depths), 1) if depths else 0.0
-            min_d = round(min(depths), 1) if depths else 0.0
+            for ex in tr["exons"]:
+                es, ee = ex["start"], ex["end"]
+                if use_pysam and aln_file is not None:
+                    import numpy as np
+                    if gene_cov_arr is not None and es - 1 >= gene_cov_offset and ee <= gene_cov_offset + len(gene_cov_arr):
+                        cov_vec = gene_cov_arr[(es - 1 - gene_cov_offset):(ee - gene_cov_offset)]
+                    else:
+                        cov_vec = np.sum(
+                            aln_file.count_coverage(chrom, max(0, es - 1), ee, quality_threshold=0),
+                            axis=0,
+                        )
+                    if len(cov_vec) > 0:
+                        mean_d = round(float(cov_vec.mean()), 1)
+                        min_d = round(float(cov_vec.min()), 1)
+                        pct_15 = round(float((cov_vec >= 15).mean() * 100.0), 1)
+                        pct_20 = round(float((cov_vec >= 20).mean() * 100.0), 1)
+                        pct_30 = round(float((cov_vec >= 30).mean() * 100.0), 1)
+                    else:
+                        mean_d = min_d = 0.0
+                        pct_15 = pct_20 = pct_30 = 0.0
+                else:
+                    depths = [d for (bs, be, d) in region_bins if be >= es and bs <= ee]
+                    mean_d = round(sum(depths) / len(depths), 1) if depths else 0.0
+                    min_d = round(min(depths), 1) if depths else 0.0
 
-            span = b15_tot = b20_tot = b30_tot = 0
-            for (bs, be, b15, b20, b30) in thresh_bins:
-                if be >= es and bs <= ee:
-                    span += max(1, be - bs)
-                    b15_tot += b15
-                    b20_tot += b20
-                    b30_tot += b30
+                    span = b15_tot = b20_tot = b30_tot = 0
+                    for (bs, be, b15, b20, b30) in thresh_bins:
+                        if be >= es and bs <= ee:
+                            span += max(1, be - bs)
+                            b15_tot += b15
+                            b20_tot += b20
+                            b30_tot += b30
 
-            pct_15 = round(min(100.0, (b15_tot / span) * 100.0), 1) if span > 0 else None
-            pct_20 = round(min(100.0, (b20_tot / span) * 100.0), 1) if span > 0 else None
-            pct_30 = round(min(100.0, (b30_tot / span) * 100.0), 1) if span > 0 else None
+                    pct_15 = round(min(100.0, (b15_tot / span) * 100.0), 1) if span > 0 else None
+                    pct_20 = round(min(100.0, (b20_tot / span) * 100.0), 1) if span > 0 else None
+                    pct_30 = round(min(100.0, (b30_tot / span) * 100.0), 1) if span > 0 else None
 
-            if mean_d >= 20.0 and (pct_20 is None or pct_20 >= 80.0):
-                status = "Pass (>=20x)"
-                pass_c += 1
-            elif mean_d >= 15.0:
-                status = "Borderline (15-20x)"
-                border_c += 1
-                low_exon_labels.append(f"Exon {ex['exon_number']} ({mean_d:.1f}x, {pct_20 if pct_20 is not None else '-'}% >=20x)")
+                if mean_d >= 20.0 and (pct_20 is None or pct_20 >= 80.0):
+                    status = "Pass (>=20x)"
+                    pass_c += 1
+                elif mean_d >= 15.0:
+                    status = "Borderline (15-20x)"
+                    border_c += 1
+                    low_exon_labels.append(f"Exon {ex['exon_number']} ({mean_d:.1f}x, {pct_20 if pct_20 is not None else '-'}% >=20x)")
+                else:
+                    status = "Low Coverage (<15x)"
+                    low_c += 1
+                    low_exon_labels.append(f"Exon {ex['exon_number']} ({mean_d:.1f}x, {pct_20 if pct_20 is not None else '-'}% >=20x)")
+
+                ex_rows.append({
+                    "exon_number": ex["exon_number"],
+                    "exon_id": ex.get("exon_id"),
+                    "start": es,
+                    "end": ee,
+                    "length": ex["length"],
+                    "mean_depth": mean_d,
+                    "min_depth": min_d,
+                    "pct_15x": pct_15,
+                    "pct_20x": pct_20,
+                    "pct_30x": pct_30,
+                    "qc_status": status,
+                })
+
+            tx_label = f"{tr['transcript_id']}" + (f" / {tr['refseq_id']}" if tr.get("refseq_id") else "")
+            if low_exon_labels:
+                lim_text = (
+                    f"Coverage Limitation — {gene_model['gene_symbol']} ({tr['mane_type']}: {tx_label}, {chrom}): "
+                    f"Suboptimal sequencing depth (<20x ISO 15189 target) detected in {len(low_exon_labels)}/{len(ex_rows)} exons: "
+                    f"{'; '.join(low_exon_labels)}. Sensitivity for heterozygous SNVs/small indels in these exons may be reduced."
+                )
             else:
-                status = "Low Coverage (<15x)"
-                low_c += 1
-                low_exon_labels.append(f"Exon {ex['exon_number']} ({mean_d:.1f}x, {pct_20 if pct_20 is not None else '-'}% >=20x)")
+                lim_text = (
+                    f"Coverage Audit — {gene_model['gene_symbol']} ({tr['mane_type']}: {tx_label}, {chrom}): "
+                    f"All {len(ex_rows)} exons achieved >=20x clinical sequencing depth."
+                )
 
-            ex_rows.append({
-                "exon_number": ex["exon_number"],
-                "exon_id": ex.get("exon_id"),
-                "start": es,
-                "end": ee,
-                "length": ex["length"],
-                "mean_depth": mean_d,
-                "min_depth": min_d,
-                "pct_15x": pct_15,
-                "pct_20x": pct_20,
-                "pct_30x": pct_30,
-                "qc_status": status,
+            enriched_transcripts.append({
+                "transcript_id": tr["transcript_id"],
+                "refseq_id": tr.get("refseq_id"),
+                "mane_type": tr["mane_type"],
+                "start": tr["start"],
+                "end": tr["end"],
+                "summary": {"total_exons": len(ex_rows), "pass_20x": pass_c, "borderline": border_c, "low": low_c},
+                "limitation_text": lim_text,
+                "exons": ex_rows,
             })
-
-        tx_label = f"{tr['transcript_id']}" + (f" / {tr['refseq_id']}" if tr.get("refseq_id") else "")
-        if low_exon_labels:
-            lim_text = (
-                f"Coverage Limitation — {gene_model['gene_symbol']} ({tr['mane_type']}: {tx_label}, {chrom}): "
-                f"Suboptimal sequencing depth (<20x ISO 15189 target) detected in {len(low_exon_labels)}/{len(ex_rows)} exons: "
-                f"{'; '.join(low_exon_labels)}. Sensitivity for heterozygous SNVs/small indels in these exons may be reduced."
-            )
-        else:
-            lim_text = (
-                f"Coverage Audit — {gene_model['gene_symbol']} ({tr['mane_type']}: {tx_label}, {chrom}): "
-                f"All {len(ex_rows)} exons achieved >=20x clinical sequencing depth."
-            )
-
-        enriched_transcripts.append({
-            "transcript_id": tr["transcript_id"],
-            "refseq_id": tr.get("refseq_id"),
-            "mane_type": tr["mane_type"],
-            "start": tr["start"],
-            "end": tr["end"],
-            "summary": {"total_exons": len(ex_rows), "pass_20x": pass_c, "borderline": border_c, "low": low_c},
-            "limitation_text": lim_text,
-            "exons": ex_rows,
-        })
+    finally:
+        if aln_file is not None:
+            try:
+                aln_file.close()
+            except Exception:
+                pass
 
     return {
         "available": True,
@@ -950,5 +1029,6 @@ def compute_gene_exon_coverage(
         "start": g_start,
         "end": g_end,
         "source": gene_model["source"],
+        "coverage_source": coverage_source,
         "transcripts": enriched_transcripts,
     }

@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.6.1] - 2026-12-11
+
+### Fixed
+- **Exact 1-bp Exon-Level Coverage from Indexed CRAM/BAM (`pysam`)**: Replaced coarse `mosdepth` 25 kb window estimation with direct on-demand 1-bp alignment depth (`pysam.AlignmentFile.count_coverage`) on the case's indexed CRAM/BAM, eliminating identical per-exon depth artifacts with zero extra ingestion time or disk overhead. Increased Ensembl REST timeout (`15s`) with canonical/longest-transcript fallback so genes such as `NUDT15` resolve reliably.
+- **Duplicate IGV Instance Bug on Exon Click**: Routed `jumpToIgvLocus()` directly through `window.jumpToLocusRange()`, preventing concurrent `igv.createBrowser()` calls that stacked two IGV browsers on the same page.
+- **ONT Depth Coverage Track Registration in IGV**: Fixed malformed `coverage_bedgraph` backfill entries in `sample_files` for all 8 EPI2ME cases so `*.regions.bed.gz` streams cleanly into IGV.js.
+
+### Changed
+- **Upgraded Clinical Dictionaries & Virtual Gene Panels Hub (`hpo-view`)**:
+  - Added a **Virtual Gene Panels** consultation & management sub-tab directly inside **Clinical Dictionaries**.
+  - Added an **Additive Phenotype & Gene Builder** supporting multiple HPO terms and/or individual gene symbols with a **Sum / Union (`OR`, default)** vs **Overlap / Intersection (`AND`)** toggle.
+  - Added live **gene substring filtering** and **sorting** (`A → Z`, `Z → A`, or `Overlap Count`) on the resulting gene set, and removed the unused `Filter SNVs / SVs / 5mC` buttons from the dictionary detail panel.
+
+---
+
 ## [1.6.0] - 2026-12-11
 
 ### Added

@@ -12,22 +12,13 @@ function escapeQcHtml(str) {
 }
 
 function jumpToIgvLocus(chrom, start, end, label) {
-  if (typeof switchView === 'function') {
-    switchView('locus-view');
-  }
   const c = chrom && chrom.startsWith('chr') ? chrom : (chrom ? `chr${chrom}` : 'chr17');
   const s = Math.max(1, Number(start) || 1);
   const e = Math.max(s + 2000, Number(end) || (s + 20000));
-  const cInput = document.getElementById('locusChrom');
-  const sInput = document.getElementById('locusStart');
-  const eInput = document.getElementById('locusEnd');
-  if (cInput) cInput.value = c;
-  if (sInput) sInput.value = s;
-  if (eInput) eInput.value = e;
-  if (typeof initNativeIgv === 'function') {
-    initNativeIgv();
-  } else if (typeof initIgvBrowser === 'function') {
-    initIgvBrowser();
+  if (typeof window.jumpToLocusRange === 'function') {
+    window.jumpToLocusRange(c, s, e);
+  } else if (typeof switchView === 'function') {
+    switchView('locus-view');
   }
   if (typeof showToast === 'function') {
     showToast(`Opened ${label || `${c}:${s.toLocaleString()}-${e.toLocaleString()}`} in Multi-Track IGV`, 'info');
@@ -537,6 +528,7 @@ async function toggleGeneExonCoverage(geneSymbol, btnEl) {
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.45rem;">
             <div>
               <span class="badge" style="background:#dbeafe; color:#1d4ed8; border:1px solid #93c5fd; font-size:0.72rem;">${escapeQcHtml(txTitle)}</span>
+              ${data.coverage_source ? `<span class="badge" style="background:#f0fdf4; color:#15803d; border:1px solid #bbf7d0; font-size:0.68rem; margin-left:0.3rem;">${escapeQcHtml(data.coverage_source)}</span>` : ''}
               <span style="font-size:0.74rem; color:#475569; margin-left:0.4rem;">${exons.length} exons · Strand: ${data.strand === -1 ? '− (3\'←5\')' : '+ (5\'→3\')'} · Pass: <strong>${tr.summary.pass_20x}</strong>, Borderline: <strong>${tr.summary.borderline}</strong>, Low: <strong style="color:#dc2626;">${tr.summary.low}</strong></span>
             </div>
             <button type="button" class="btn btn-secondary" style="padding:0.2rem 0.55rem; font-size:0.74rem; color:#0b2545;"
