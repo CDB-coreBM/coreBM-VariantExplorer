@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.5.1] - 2026-12-11
+
+### Added
+- **Case Elimination (`DELETE /api/cases/<id>`)**: Added a header **Delete Case** button with confirmation dialog and cascading database deletion across all variant, methylation, repeat, file registry, report, and ACMG audit tables (source EPI2ME files on disk remain untouched).
+- **Live EPI2ME Ingestion Progress Bar**: Added `POST /api/cases/import_epi2me_async` and `GET /api/cases/import_jobs/<job_id>` with stage-by-stage progress callbacks (`import_epi2me_directory`) and a live percentage/stage/elapsed-time progress bar inside the **New Case / Ingest** modal.
+- **Interactive Cohort KDE Density Plot inside Yield & Depth**: Replaced the redundant 2×2 Cohort QC Benchmarking block with a single smooth **Gaussian KDE density plot** embedded in the right half of the **Yield & Depth** card (defaulting to **Mean Coverage** with the active sample's vertical red dashed line); clicking **Total Yield**, **Mean Coverage**, **Read Length N50**, or **Mean Q-Score** switches the density plot dynamically.
+
+### Changed
+- **Header Branding Layout**: Placed the CoreBM Variant Explorer hexagonal logo (Proposal 2A) cleanly on the left and moved the paired **Clínic Barcelona | CDB** logo pill to the far right of the header.
+
+---
+
 ## [1.5.0] - 2026-12-11
 
 ### Added

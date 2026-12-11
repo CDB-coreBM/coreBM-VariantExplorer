@@ -10,7 +10,7 @@
     </div>
   </div>
 
-  <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem;">
+  <div class="qc-top-grid">
     <!-- Card 1 -->
     <div class="filter-card">
       <h4 class="drawer-section-title"><i class="fa-solid fa-server"></i> Flowcell & Instrument</h4>
@@ -26,18 +26,34 @@
       </div>
     </div>
 
-    <!-- Card 2 -->
-    <div class="filter-card">
-      <h4 class="drawer-section-title"><i class="fa-solid fa-gauge-high"></i> Yield & Depth</h4>
-      <div class="drawer-kv-grid" style="margin-top: 0.5rem;">
-        <span class="drawer-kv-label">Total Yield:</span>
-        <span class="drawer-kv-value" id="qcTotalBases">-</span>
-        <span class="drawer-kv-label">Mean Coverage:</span>
-        <span class="drawer-kv-value" id="qcMeanDepth">-</span>
-        <span class="drawer-kv-label">Read Length N50:</span>
-        <span class="drawer-kv-value" id="qcReadN50">-</span>
-        <span class="drawer-kv-label">Mean Q-Score:</span>
-        <span class="drawer-kv-value" id="qcMeanQScore">-</span>
+    <!-- Card 2: Yield & Depth + Interactive Cohort Density Plot -->
+    <div class="filter-card" style="grid-column: span 1;">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 0.5rem;">
+        <h4 class="drawer-section-title" style="margin-bottom: 0;"><i class="fa-solid fa-gauge-high"></i> Yield &amp; Depth</h4>
+        <span id="qcCohortCountBadge" style="font-size: 0.7rem; color: #64748b; font-weight: 600;">Cohort: -</span>
+      </div>
+      <div class="yield-depth-split">
+        <div class="yield-depth-metrics">
+          <button type="button" class="yield-metric-row" data-metric="yield_gb" onclick="selectYieldDepthMetric('yield_gb')" title="Click to plot Total Yield cohort density">
+            <span class="drawer-kv-label">Total Yield:</span>
+            <span class="drawer-kv-value" id="qcTotalBases">-</span>
+          </button>
+          <button type="button" class="yield-metric-row active" data-metric="mean_depth" onclick="selectYieldDepthMetric('mean_depth')" title="Click to plot Mean Coverage cohort density">
+            <span class="drawer-kv-label">Mean Coverage:</span>
+            <span class="drawer-kv-value" id="qcMeanDepth">-</span>
+          </button>
+          <button type="button" class="yield-metric-row" data-metric="n50" onclick="selectYieldDepthMetric('n50')" title="Click to plot Read Length N50 cohort density">
+            <span class="drawer-kv-label">Read Length N50:</span>
+            <span class="drawer-kv-value" id="qcReadN50">-</span>
+          </button>
+          <button type="button" class="yield-metric-row" data-metric="q_score" onclick="selectYieldDepthMetric('q_score')" title="Click to plot Mean Q-Score cohort density">
+            <span class="drawer-kv-label">Mean Q-Score:</span>
+            <span class="drawer-kv-value" id="qcMeanQScore">-</span>
+          </button>
+        </div>
+        <div id="qcYieldDepthDensityBox" class="yield-depth-plot">
+          <div style="text-align: center; color: #94a3b8; font-size: 0.75rem; padding: 1.5rem 0.5rem;">Select a case to view cohort density.</div>
+        </div>
       </div>
     </div>
 
@@ -90,20 +106,6 @@
         <span class="drawer-kv-label">Clinical Indication:</span>
         <span class="drawer-kv-value" id="qcIndication">-</span>
       </div>
-    </div>
-  </div>
-
-  <!-- Upgrade 1: Cohort QC Distribution Plots with Active Sample Vertical Red Marker -->
-  <div class="filter-card" style="margin-top: 1rem;">
-    <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;">
-      <div>
-        <h4 class="drawer-section-title" style="margin-bottom: 0.15rem;"><i class="fa-solid fa-chart-area" style="color: var(--clinical-blue);"></i> Cohort QC Benchmarking</h4>
-        <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0;">Active case position (<span style="color: #dc2626; font-weight: 700;">vertical red line</span>) compared against all analyzed cases in the database.</p>
-      </div>
-      <span id="qcCohortCountBadge" class="badge" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; font-size: 0.75rem;">Cohort: -</span>
-    </div>
-    <div id="qcCohortDistributionsContainer" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 0.9rem;">
-      <div style="text-align: center; color: #64748b; padding: 1.5rem; grid-column: 1 / -1;">Select a clinical case to compute cohort QC distributions.</div>
     </div>
   </div>
 

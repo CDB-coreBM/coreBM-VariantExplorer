@@ -34,17 +34,20 @@ function jumpToIgvLocus(chrom, start, end, label) {
   }
 }
 
+window._qcCohortData = null;
+window._activeYieldMetric = 'mean_depth';
+
 async function loadQcAnalytics(caseId) {
   if (!caseId) return;
   const requestedCaseId = caseId;
 
-  const cohortBox = document.getElementById('qcCohortDistributionsContainer');
+  const densityBox = document.getElementById('qcYieldDepthDensityBox');
   const chromBox = document.getElementById('qcChromDepthContainer');
   const multiHitBox = document.getElementById('qcMultiHitContainer');
   const cmrgBox = document.getElementById('qcCmrgPgxContainer');
 
-  if (cohortBox) {
-    cohortBox.innerHTML = '<div style="text-align: center; color: #64748b; padding: 1.25rem; grid-column: 1 / -1;"><i class="fa-solid fa-spinner fa-spin"></i> Computing cohort QC distributions &amp; EPI2ME analytics...</div>';
+  if (densityBox) {
+    densityBox.innerHTML = '<div style="text-align: center; color: #64748b; font-size: 0.75rem; padding: 1.4rem 0.5rem;"><i class="fa-solid fa-spinner fa-spin"></i> Loading cohort density...</div>';
   }
 
   try {
@@ -72,8 +75,8 @@ async function loadQcAnalytics(caseId) {
     }
   } catch (err) {
     console.error('Failed to load QC analytics:', err);
-    if (cohortBox) {
-      cohortBox.innerHTML = '<div style="text-align: center; color: #dc2626; padding: 1rem; grid-column: 1 / -1;">Error loading QC analytics.</div>';
+    if (densityBox) {
+      densityBox.innerHTML = '<div style="text-align: center; color: #dc2626; font-size: 0.75rem; padding: 1rem;">Error loading cohort density.</div>';
     }
     if (chromBox) chromBox.innerHTML = '';
     if (multiHitBox) multiHitBox.innerHTML = '';
@@ -117,25 +120,35 @@ function renderPhasingCardMetrics(phasing) {
 }
 
 function renderCohortDistributions(cohortQc) {
-  const container = document.getElementById('qcCohortDistributionsContainer');
+  window._qcCohortData = cohortQc || { total_cases_in_db: 0, distributions: [] };
   const badge = document.getElementById('qcCohortCountBadge');
+  const totalCases = window._qcCohortData.total_cases_in_db || 0;
+  if (badge) {
+    badge.textContent = `Cohort: ${totalCases} ${totalCases === 1 ? 'case' : 'cases'}`;
+  }
+  selectYieldDepthMetric(window._activeYieldMetric || 'mean_depth');
+}
+
+function selectYieldDepthMetric(metricKey) {
+  window._activeYieldMetric = metricKey || 'mean_depth';
+  document.querySelectorAll('.yield-metric-row').forEach((btn) => {
+    btn.classList.toggle('active', btn.dataset.metric === window._activeYieldMetric);
+  });
+
+  const container = document.getElementById('qcYieldDepthDensityBox');
   if (!container) return;
 
-  const totalCases = cohortQc.total_cases_in_db || 0;
-  if (badge) {
-    badge.textContent = `Cohort: ${totalCases} ${totalCases === 1 ? 'case' : 'cases'} in DB`;
-  }
-
-  const dists = cohortQc.distributions || [];
-  if (dists.length === 0) {
-    container.innerHTML = '<div style="text-align: center; color: #64748b; padding: 1.25rem; grid-column: 1 / -1;">No cohort QC metrics available.</div>';
+  const dists = (window._qcCohortData && window._qcCohortData.distributions) || [];
+  const d = dists.find((item) => item.key === window._activeYieldMetric) || dists[0];
+  if (!d) {
+    container.innerHTML = '<div style="text-align: center; color: #94a3b8; font-size: 0.75rem; padding: 1.25rem 0.5rem;">No cohort metrics available.</div>';
     return;
   }
 
-  container.innerHTML = dists.map((d) => buildCohortDistributionCardSvg(d)).join('');
+  container.innerHTML = buildCohortDensitySvg(d);
 }
 
-function buildCohortDistributionCardSvg(d) {
+function buildCohortDensitySvg(d) {
   const points = d.points || [];
   const activeVal = d.active_value;
   const threshold = d.threshold;
@@ -144,83 +157,94 @@ function buildCohortDistributionCardSvg(d) {
   const fmtVal = (v) => {
     if (v === null || v === undefined) return 'N/A';
     if (d.key === 'n50') return `${(v / 1000).toFixed(1)} kb`;
-    return `${v}${unit === 'Q' ? '' : unit}`;
+    if (d.key === 'q_score') return `Q${Number(v).toFixed(1)}`;
+    return `${v}${unit}`;
   };
 
   if (points.length === 0 && activeVal === null) {
     return `
-      <div class="qc-dist-card">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-          <strong style="font-size:0.84rem; color:#0b2545;">${escapeQcHtml(d.label)}</strong>
-          <span style="font-size:0.75rem; color:#94a3b8;">No data</span>
-        </div>
-        <div style="font-size:0.76rem; color:#64748b; padding:1rem 0; text-align:center;">Not available for this cohort</div>
+      <div style="text-align:center; color:#64748b; font-size:0.75rem; padding:1.25rem 0.5rem; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px;">
+        <strong>${escapeQcHtml(d.label)}</strong><br>No cohort values recorded yet.
       </div>
     `;
   }
 
-  const allVals = points.map((p) => p.value);
+  const vals = points.map((p) => p.value);
+  const allVals = [...vals];
   if (threshold !== null && threshold !== undefined) allVals.push(threshold);
   if (activeVal !== null && activeVal !== undefined) allVals.push(activeVal);
 
   let minV = Math.min(...allVals);
   let maxV = Math.max(...allVals);
-  if (minV === maxV) {
+  const rawSpan = maxV - minV;
+  if (rawSpan <= 0) {
     minV = Math.max(0, minV * 0.7);
     maxV = maxV * 1.3 + 1;
   } else {
-    const pad = (maxV - minV) * 0.14;
+    const pad = rawSpan * 0.18;
     minV = Math.max(0, minV - pad);
     maxV = maxV + pad;
   }
 
-  const W = 320;
-  const H = 112;
-  const padL = 16;
-  const padR = 16;
-  const padT = 18;
-  const padB = 24;
+  // Gaussian KDE bandwidth (Silverman's rule of thumb with floor)
+  let std = 0;
+  if (vals.length > 1) {
+    const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
+    std = Math.sqrt(vals.reduce((acc, v) => acc + Math.pow(v - mean, 2), 0) / vals.length);
+  }
+  const bw = Math.max((maxV - minV) * 0.09, vals.length > 1 && std > 0 ? 1.06 * std * Math.pow(vals.length, -0.2) : (maxV - minV) * 0.14);
+
+  const W = 280;
+  const H = 104;
+  const padL = 12;
+  const padR = 12;
+  const padT = 16;
+  const padB = 22;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
   const xScale = (val) => padL + ((val - minV) / (maxV - minV)) * plotW;
 
-  // Build 10-bin histogram for cohort distribution
-  const numBins = 10;
-  const binW = (maxV - minV) / numBins;
-  const bins = new Array(numBins).fill(0);
-  points.forEach((p) => {
-    let idx = Math.floor((p.value - minV) / binW);
-    if (idx < 0) idx = 0;
-    if (idx >= numBins) idx = numBins - 1;
-    bins[idx]++;
+  // Evaluate smooth KDE density across 64 grid points
+  const nGrid = 64;
+  const xs = [];
+  const ys = [];
+  for (let i = 0; i <= nGrid; i++) {
+    const xVal = minV + (i / nGrid) * (maxV - minV);
+    let dens = 0;
+    for (let j = 0; j < vals.length; j++) {
+      const z = (xVal - vals[j]) / bw;
+      dens += Math.exp(-0.5 * z * z);
+    }
+    xs.push(xVal);
+    ys.push(dens);
+  }
+  const maxY = Math.max(1e-9, ...ys);
+
+  const curvePts = xs.map((xVal, i) => {
+    const px = xScale(xVal).toFixed(1);
+    const py = (padT + plotH - (ys[i] / maxY) * (plotH * 0.86)).toFixed(1);
+    return `${px},${py}`;
   });
-  const maxBin = Math.max(1, ...bins);
 
-  const barSvg = bins.map((cnt, i) => {
-    if (cnt === 0) return '';
-    const bx = padL + (i / numBins) * plotW + 1;
-    const bw = Math.max(3, (plotW / numBins) - 2);
-    const bh = (cnt / maxBin) * (plotH * 0.72);
-    const by = padT + plotH - bh;
-    return `<rect x="${bx.toFixed(1)}" y="${by.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="2" fill="#bfdbfe" stroke="#60a5fa" stroke-width="0.6" opacity="0.85"><title>${cnt} sample(s) in bin</title></rect>`;
+  const baseY = (padT + plotH).toFixed(1);
+  const areaPath = `M ${xScale(xs[0]).toFixed(1)},${baseY} L ${curvePts.join(' L ')} L ${xScale(xs[xs.length - 1]).toFixed(1)},${baseY} Z`;
+  const linePath = `M ${curvePts.join(' L ')}`;
+
+  // Sample rug ticks along baseline
+  const rugSvg = points.map((p) => {
+    const rx = xScale(p.value).toFixed(1);
+    const stroke = p.is_active ? '#dc2626' : '#0072ce';
+    const sw = p.is_active ? 2.0 : 1.1;
+    return `<line x1="${rx}" y1="${baseY}" x2="${rx}" y2="${(padT + plotH - 6).toFixed(1)}" stroke="${stroke}" stroke-width="${sw}" opacity="${p.is_active ? 1 : 0.7}"><title>${escapeQcHtml(p.sample_name)}: ${escapeQcHtml(fmtVal(p.value))}</title></line>`;
   }).join('');
 
-  // Individual cohort sample dots along baseline
-  const dotsSvg = points.map((p) => {
-    const cx = xScale(p.value).toFixed(1);
-    const cy = (padT + plotH - 5).toFixed(1);
-    const fill = p.is_active ? '#dc2626' : '#0072ce';
-    const r = p.is_active ? 4.5 : 3;
-    return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" stroke="#ffffff" stroke-width="1"><title>${escapeQcHtml(p.sample_name)}: ${escapeQcHtml(fmtVal(p.value))}</title></circle>`;
-  }).join('');
-
-  // Clinical threshold line (teal/slate dashed)
+  // Clinical threshold floor line
   let threshSvg = '';
   if (threshold !== null && threshold !== undefined) {
     const tx = xScale(threshold).toFixed(1);
     threshSvg = `
-      <line x1="${tx}" y1="${padT}" x2="${tx}" y2="${padT + plotH}" stroke="#0d9488" stroke-width="1.2" stroke-dasharray="3,2"/>
-      <text x="${tx}" y="${padT - 4}" text-anchor="middle" font-size="8.5" fill="#0f766e" font-weight="600">${escapeQcHtml(fmtVal(threshold))} floor</text>
+      <line x1="${tx}" y1="${padT}" x2="${tx}" y2="${baseY}" stroke="#0d9488" stroke-width="1.1" stroke-dasharray="3,2"/>
+      <text x="${tx}" y="${padT - 4}" text-anchor="middle" font-size="8" fill="#0f766e" font-weight="600">${escapeQcHtml(fmtVal(threshold))}</text>
     `;
   }
 
@@ -229,8 +253,8 @@ function buildCohortDistributionCardSvg(d) {
   if (activeVal !== null && activeVal !== undefined) {
     const ax = xScale(activeVal).toFixed(1);
     activeLineSvg = `
-      <line x1="${ax}" y1="${padT - 2}" x2="${ax}" y2="${padT + plotH + 2}" stroke="#dc2626" stroke-width="2.2" stroke-dasharray="4,2"/>
-      <polygon points="${ax},${padT - 2} ${Number(ax) - 4},${padT - 8} ${Number(ax) + 4},${padT - 8}" fill="#dc2626"/>
+      <line x1="${ax}" y1="${padT - 2}" x2="${ax}" y2="${(padT + plotH + 2).toFixed(1)}" stroke="#dc2626" stroke-width="2.1" stroke-dasharray="3.5,2"/>
+      <polygon points="${ax},${padT - 1} ${Number(ax) - 3.5},${padT - 7} ${Number(ax) + 3.5},${padT - 7}" fill="#dc2626"/>
     `;
   }
 
@@ -238,33 +262,30 @@ function buildCohortDistributionCardSvg(d) {
     ? `P${Math.round(d.percentile)} (#${d.rank}/${d.cohort_size})`
     : 'N/A';
 
-  const passStatus = activeVal !== null && threshold !== null
-    ? (activeVal >= threshold ? '<span style="color:#059669; font-weight:700;">PASS</span>' : '<span style="color:#dc2626; font-weight:700;">LOW</span>')
-    : '';
-
   return `
-    <div class="qc-dist-card">
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:0.4rem;">
-        <strong style="font-size:0.84rem; color:#0b2545;">${escapeQcHtml(d.label)}</strong>
-        <span style="font-size:0.74rem; background:#fee2e2; color:#b91c1c; border:1px solid #fecaca; padding:0.1rem 0.45rem; border-radius:999px; font-weight:700;">
-          ${escapeQcHtml(fmtVal(activeVal))} · ${escapeQcHtml(percText)}
-        </span>
-      </div>
-      <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block; background:#ffffff; border:1px solid #e2e8f0; border-radius:6px;">
-        <line x1="${padL}" y1="${padT + plotH}" x2="${W - padR}" y2="${padT + plotH}" stroke="#cbd5e1" stroke-width="1"/>
-        ${barSvg}
-        ${threshSvg}
-        ${dotsSvg}
-        ${activeLineSvg}
-        <text x="${padL}" y="${H - 6}" font-size="8.5" fill="#64748b">${escapeQcHtml(fmtVal(Number(minV.toFixed(1))))}</text>
-        <text x="${(W / 2).toFixed(1)}" y="${H - 6}" text-anchor="middle" font-size="8.5" fill="#475569">Median: ${escapeQcHtml(fmtVal(d.cohort_median))}</text>
-        <text x="${W - padR}" y="${H - 6}" text-anchor="end" font-size="8.5" fill="#64748b">${escapeQcHtml(fmtVal(Number(maxV.toFixed(1))))}</text>
-      </svg>
-      <div style="display:flex; justify-content:space-between; font-size:0.72rem; color:#64748b;">
-        <span>${escapeQcHtml(d.threshold_label || '')}</span>
-        <span>${passStatus}</span>
-      </div>
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:0.35rem;">
+      <span style="font-size:0.74rem; font-weight:700; color:#0b2545;">${escapeQcHtml(d.label)} Density</span>
+      <span style="font-size:0.7rem; background:#fee2e2; color:#b91c1c; border:1px solid #fecaca; padding:0.06rem 0.4rem; border-radius:999px; font-weight:700;">
+        ${escapeQcHtml(percText)}
+      </span>
     </div>
+    <svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px;">
+      <defs>
+        <linearGradient id="kdeFill_${escapeQcHtml(d.key)}" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#0072ce" stop-opacity="0.32"/>
+          <stop offset="100%" stop-color="#0072ce" stop-opacity="0.04"/>
+        </linearGradient>
+      </defs>
+      <line x1="${padL}" y1="${baseY}" x2="${W - padR}" y2="${baseY}" stroke="#cbd5e1" stroke-width="1"/>
+      <path d="${areaPath}" fill="url(#kdeFill_${escapeQcHtml(d.key)})"/>
+      <path d="${linePath}" fill="none" stroke="#0072ce" stroke-width="1.8"/>
+      ${threshSvg}
+      ${rugSvg}
+      ${activeLineSvg}
+      <text x="${padL}" y="${H - 5}" font-size="8" fill="#64748b">${escapeQcHtml(fmtVal(Number(minV.toFixed(1))))}</text>
+      <text x="${(W / 2).toFixed(1)}" y="${H - 5}" text-anchor="middle" font-size="8" fill="#475569">Med: ${escapeQcHtml(fmtVal(d.cohort_median))}</text>
+      <text x="${W - padR}" y="${H - 5}" text-anchor="end" font-size="8" fill="#64748b">${escapeQcHtml(fmtVal(Number(maxV.toFixed(1))))}</text>
+    </svg>
   `;
 }
 
@@ -569,3 +590,4 @@ function renderCmrgPgxCards(loci) {
 window.loadQcAnalytics = loadQcAnalytics;
 window.loadPanelCoverageAudit = loadPanelCoverageAudit;
 window.jumpToIgvLocus = jumpToIgvLocus;
+window.selectYieldDepthMetric = selectYieldDepthMetric;

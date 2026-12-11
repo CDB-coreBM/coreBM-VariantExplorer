@@ -370,12 +370,21 @@ def import_epi2me_directory(
     case_code: Optional[str] = None,
     patient_name: Optional[str] = None,
     indication: str = "Comprehensive Long-Read Whole Genome Sequencing (wf-human-variation)",
-    db_path: Optional[str] = None
+    db_path: Optional[str] = None,
+    progress_callback: Optional[Any] = None,
 ) -> int:
     """
     Ingests an entire wf-human-variation output directory into SQLite.
     Returns the database primary key ID of the created case.
     """
+    def _emit(pct: int, stage: str):
+        if callable(progress_callback):
+            try:
+                progress_callback(int(pct), str(stage))
+            except Exception:
+                pass
+
+    _emit(5, "Scanning EPI2ME wf-human-variation directory...")
     discovered = discover_epi2me_files(sample_dir)
     if not case_code:
         case_code = discovered["suggested_case_code"]
@@ -388,6 +397,7 @@ def import_epi2me_directory(
     cursor = conn.cursor()
 
     # 1. Parse Sequencing QC & Pipeline Stats
+    _emit(12, "Parsing sequencing QC & pipeline stats...")
     stats: Dict[str, Any] = {}
     if discovered["stats_file"]:
         with open(discovered["stats_file"], "r", encoding="utf-8") as f:
@@ -467,6 +477,7 @@ def import_epi2me_directory(
                 pass
 
     if snv_vcf_path:
+        _emit(20, f"Parsing phased SNVs/indels ({os.path.basename(snv_vcf_path)})...")
         print(f"Ingesting SNVs from {os.path.basename(snv_vcf_path)} (clinical_filter={is_full_vcf})...")
         with _open_vcf_text(snv_vcf_path) as f:
             variants = parse_vcf_snv_content(
@@ -476,7 +487,9 @@ def import_epi2me_directory(
                 panel_genes=panel_genes_set
             )
 
+        _emit(42, f"Writing {len(variants):,} SNVs/indels to database...")
         batch_size = 5000
+        total_snvs = max(1, len(variants))
         for i in range(0, len(variants), batch_size):
             chunk = variants[i:i + batch_size]
             cursor.executemany("""
@@ -499,9 +512,11 @@ def import_epi2me_directory(
                 )
             """, chunk)
             conn.commit()
+            _emit(42 + int(13 * min(1.0, (i + len(chunk)) / total_snvs)), f"Inserted {min(len(variants), i + len(chunk)):,}/{len(variants):,} SNVs...")
         print(f"Ingested {len(variants)} SNVs/indels.")
 
     # 4. Ingest Structural Variants (Sniffles2) and Copy Number Variants (Spectre)
+    _emit(58, "Parsing Structural Variants (Sniffles2) & CNVs (Spectre)...")
     sv_vcf_path = discovered["sv_vcf"]
     cnv_vcf_path = discovered["cnv_vcf"]
 
@@ -537,6 +552,7 @@ def import_epi2me_directory(
         print(f"Ingested {len(sv_records)} SV and CNV records.")
 
     # 5. Ingest Short Tandem Repeats (Straglr)
+    _emit(72, "Ingesting Short Tandem Repeats (Straglr)...")
     str_vcf_path = discovered["str_vcf"]
     if str_vcf_path:
         print(f"Ingesting STRs from {os.path.basename(str_vcf_path)}...")
@@ -560,6 +576,7 @@ def import_epi2me_directory(
     mod_h2_path = discovered["methylation_h2_bed"]
 
     if mod_bed_path and os.path.isfile(f"{mod_bed_path}.tbi"):
+        _emit(78, "Evaluating clinical 5mC methylation targets (Tabix)...")
         print(f"Querying clinical 5mC methylation targets from {os.path.basename(mod_bed_path)}...")
         try:
             tb = pysam.TabixFile(mod_bed_path)
@@ -655,10 +672,12 @@ def import_epi2me_directory(
             print(f"Warning: Tabix methylation processing error: {e}")
 
     if mod_bed_path and os.path.isfile(mod_bed_path):
+        _emit(84, "Computing genome-wide 5mC CpG methylation summary...")
         print(f"Computing genome-wide 5mC summary from {os.path.basename(mod_bed_path)}...")
         compute_genome_methylation_summary(mod_bed_path, case_id, db_conn=conn)
 
     # 7. Register Available Sample Files in File Registry
+    _emit(96, "Registering CRAM/VCF/BigWig/bedMethyl tracks for IGV...")
     def _reg(ftype: str, fpath: Optional[str], desc: str, idx_exts: Tuple[str, ...] = (".tbi",)):
         if not fpath or not os.path.isfile(fpath):
             return
@@ -705,5 +724,6 @@ def import_epi2me_directory(
     conn.commit()
     conn.close()
 
+    _emit(100, f"Completed ingestion for '{case_code}'.")
     print(f"Successfully imported EPI2ME case '{case_code}' with DB ID {case_id}.")
     return case_id

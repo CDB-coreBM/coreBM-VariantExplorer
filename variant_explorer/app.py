@@ -4,6 +4,9 @@ import os
 import re
 import json
 import sqlite3
+import threading
+import time
+import uuid
 from typing import Dict, Any, Optional
 from flask import Flask, request, jsonify, render_template, Response, abort
 from .models import init_db, get_db_connection
@@ -24,6 +27,8 @@ def create_app(db_path: Optional[str] = None) -> Flask:
     init_db(db_path)
 
     _snv_case_stats_cache = {}
+    _import_jobs: Dict[str, Dict[str, Any]] = {}
+    _import_jobs_lock = threading.Lock()
 
     @app.after_request
     def add_cors_and_range_headers(response):
@@ -77,6 +82,43 @@ def create_app(db_path: Optional[str] = None) -> Flask:
         if not summary:
             return jsonify({"status": "error", "message": "Case not found"}), 404
         return jsonify({"status": "success", "data": summary})
+
+    @app.route("/api/cases/<int:case_id>", methods=["DELETE"])
+    def delete_case_api(case_id: int):
+        """Permanently eliminates a case and all its associated records from the platform DB."""
+        conn = get_db_connection(app.config.get("DB_PATH"))
+        cursor = conn.cursor()
+        cursor.execute("SELECT id, case_id, sample_name FROM cases WHERE id = ?", (case_id,))
+        row = cursor.fetchone()
+        if not row:
+            conn.close()
+            return jsonify({"status": "error", "message": "Case not found."}), 404
+
+        label = row["sample_name"] or row["case_id"]
+        for tbl in (
+            "variants_snv",
+            "variants_sv",
+            "methylation_regions",
+            "methylation_genome_summary",
+            "tandem_repeats",
+            "sample_files",
+            "clinical_reports",
+            "snv_acmg_audit",
+        ):
+            try:
+                cursor.execute(f"DELETE FROM {tbl} WHERE case_id = ?", (case_id,))
+            except sqlite3.OperationalError:
+                pass
+        cursor.execute("DELETE FROM cases WHERE id = ?", (case_id,))
+        conn.commit()
+        conn.close()
+        _snv_case_stats_cache.pop(case_id, None)
+
+        return jsonify({
+            "status": "success",
+            "deleted_case_id": case_id,
+            "message": f"Case '{label}' permanently deleted from platform.",
+        })
 
     @app.route("/api/cases", methods=["POST"])
     def api_create_case():
@@ -213,6 +255,87 @@ def create_app(db_path: Optional[str] = None) -> Flask:
             return jsonify({"status": "error", "message": str(fnf)}), 404
         except Exception as e:
             return jsonify({"status": "error", "message": str(e)}), 400
+
+    @app.route("/api/cases/import_epi2me_async", methods=["POST"])
+    def import_epi2me_async_api():
+        """Launches EPI2ME ingestion in a background thread with live progress tracking."""
+        data = request.get_json() or {}
+        sample_dir = (data.get("sample_dir") or "").strip()
+        if not sample_dir:
+            return jsonify({"status": "error", "message": "sample_dir is required."}), 400
+        if not os.path.isdir(sample_dir):
+            return jsonify({"status": "error", "message": f"Directory not found: {sample_dir}"}), 404
+
+        case_code = (data.get("case_code") or "").strip() or None
+        patient_name = (data.get("patient_name") or "").strip() or None
+        indication = (data.get("indication") or "").strip() or "Comprehensive Long-Read Whole Genome Sequencing (wf-human-variation)"
+        db_path = app.config.get("DB_PATH")
+
+        job_id = uuid.uuid4().hex[:12]
+        t_start = time.time()
+        with _import_jobs_lock:
+            _import_jobs[job_id] = {
+                "job_id": job_id,
+                "status": "running",
+                "percent": 2,
+                "stage": "Initializing EPI2ME ingestion...",
+                "started_at": t_start,
+                "elapsed_seconds": 0.0,
+                "case_id": None,
+                "error": None,
+            }
+
+        def _worker():
+            def _cb(pct: int, stage: str):
+                with _import_jobs_lock:
+                    j = _import_jobs.get(job_id)
+                    if j:
+                        j["percent"] = max(0, min(100, int(pct)))
+                        j["stage"] = stage
+                        j["elapsed_seconds"] = round(time.time() - t_start, 1)
+
+            try:
+                from .epi2me_importer import import_epi2me_directory
+                new_cid = import_epi2me_directory(
+                    sample_dir=sample_dir,
+                    case_code=case_code,
+                    patient_name=patient_name,
+                    indication=indication,
+                    db_path=db_path,
+                    progress_callback=_cb,
+                )
+                _snv_case_stats_cache.pop(new_cid, None)
+                with _import_jobs_lock:
+                    j = _import_jobs.get(job_id)
+                    if j:
+                        j["status"] = "completed"
+                        j["percent"] = 100
+                        j["stage"] = f"Successfully imported '{os.path.basename(os.path.normpath(sample_dir))}'."
+                        j["case_id"] = new_cid
+                        j["elapsed_seconds"] = round(time.time() - t_start, 1)
+            except Exception as ex:
+                with _import_jobs_lock:
+                    j = _import_jobs.get(job_id)
+                    if j:
+                        j["status"] = "error"
+                        j["error"] = str(ex)
+                        j["stage"] = f"Ingestion failed: {ex}"
+                        j["elapsed_seconds"] = round(time.time() - t_start, 1)
+
+        th = threading.Thread(target=_worker, daemon=True)
+        th.start()
+        return jsonify({"status": "success", "job_id": job_id}), 202
+
+    @app.route("/api/cases/import_jobs/<job_id>", methods=["GET"])
+    def get_import_job_status(job_id: str):
+        with _import_jobs_lock:
+            job = _import_jobs.get(job_id)
+            if not job:
+                return jsonify({"status": "error", "message": "Import job not found."}), 404
+            snap = dict(job)
+            if snap["status"] == "running":
+                snap["elapsed_seconds"] = round(time.time() - snap["started_at"], 1)
+        return jsonify({"status": "success", "job": snap})
 
     # -------------------------------------------------------------
     # Small Variants (SNVs/Indels) REST API

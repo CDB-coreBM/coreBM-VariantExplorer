@@ -1189,14 +1189,12 @@ body.is-resizing-sidebar {
 .tool-brand-group {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
-  padding-left: 0.75rem;
-  border-left: 1px solid rgba(255, 255, 255, 0.18);
+  gap: 0.7rem;
 }
 
 .tool-logo-img {
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   object-fit: contain;
   flex-shrink: 0;
   filter: drop-shadow(0 2px 5px rgba(0, 0, 0, 0.35));
@@ -1205,6 +1203,74 @@ body.is-resizing-sidebar {
 
 .tool-logo-img:hover {
   transform: scale(1.06);
+}
+
+/* =====================================================================
+   Yield & Depth Interactive Cohort Density Split Layout
+   ===================================================================== */
+.qc-top-grid {
+  display: grid;
+  grid-template-columns: minmax(250px, 0.85fr) minmax(400px, 1.55fr) minmax(250px, 0.85fr);
+  gap: 1rem;
+}
+
+@media (max-width: 1180px) {
+  .qc-top-grid {
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  }
+}
+
+.yield-depth-split {
+  display: grid;
+  grid-template-columns: minmax(175px, 1fr) minmax(195px, 1.25fr);
+  gap: 0.65rem;
+  align-items: center;
+  margin-top: 0.55rem;
+}
+
+.yield-depth-metrics {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.yield-metric-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.28rem 0.45rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+
+.yield-metric-row:hover {
+  background: #f1f5f9;
+  border-color: #cbd5e1;
+}
+
+.yield-metric-row.active {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  box-shadow: inset 3px 0 0 #0072ce;
+}
+
+.yield-metric-row.active .drawer-kv-label {
+  color: #0b2545;
+  font-weight: 700;
+}
+
+.yield-depth-plot {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
 }
 
 /* =====================================================================

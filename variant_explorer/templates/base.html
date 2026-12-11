@@ -12,9 +12,6 @@
 <body>
   <header class="clinic-header">
     <div class="brand-section">
-      <div class="clinic-logo-pill" title="Hospital Clínic Barcelona · Centre de Diagnòstic Biomèdic (CDB)">
-        <img src="{{ url_for('static', filename='img/clinic_cdb_logo.png') }}" alt="Clínic Barcelona · Centre de Diagnòstic Biomèdic" class="clinic-logo-img">
-      </div>
       <div class="tool-brand-group">
         <img src="{{ url_for('static', filename='img/corebm_variant_explorer_logo.png') }}" alt="CoreBM Long-Read Variant Explorer Logo" class="tool-logo-img" title="CoreBM Long-Read Variant Explorer">
         <div>
@@ -24,7 +21,7 @@
       </div>
     </div>
     
-    <div style="display: flex; align-items: center; gap: 1rem;">
+    <div style="display: flex; align-items: center; gap: 0.85rem;">
       <div class="case-selector-bar">
         <span style="font-size: 0.8rem; color: #cbd5e1; font-weight: 600;">Active Case:</span>
         <select id="activeCaseSelect" aria-label="Select active clinical case">
@@ -33,11 +30,18 @@
         <button id="refreshCaseBtn" class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" title="Refresh Case Data">
           <i class="fa-solid fa-arrows-rotate"></i>
         </button>
+        <button id="deleteCaseBtn" class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem; color: #fca5a5; border-color: rgba(248, 113, 113, 0.45);" title="Delete Selected Case from Platform" onclick="deleteActiveCase()" disabled>
+          <i class="fa-solid fa-trash-can"></i>
+        </button>
       </div>
       
       <button id="openUploadModalBtn" class="btn btn-teal">
         <i class="fa-solid fa-cloud-arrow-up"></i> New Case / Ingest
       </button>
+
+      <div class="clinic-logo-pill" title="Hospital Clínic Barcelona · Centre de Diagnòstic Biomèdic (CDB)">
+        <img src="{{ url_for('static', filename='img/clinic_cdb_logo.png') }}" alt="Clínic Barcelona · Centre de Diagnòstic Biomèdic" class="clinic-logo-img">
+      </div>
     </div>
   </header>
 
@@ -87,7 +91,7 @@
         <div class="sidebar-footer-info">
           <div><strong>Hospital Clínic de Barcelona</strong></div>
           <div style="color: #64748b;">Centre de Diagnòstic Biomèdic (CDB)</div>
-          <div style="color: #00a896; margin-top: 0.25rem;">v1.5.0-PROD (ONT R10.4.1)</div>
+          <div style="color: #00a896; margin-top: 0.25rem;">v1.5.1-PROD (ONT R10.4.1)</div>
         </div>
       </div>
     </nav>

@@ -233,5 +233,34 @@ def test_header_logo_2a_and_qc_analytics_script_rendered(v15_env):
     html = res.get_data(as_text=True)
     assert "corebm_variant_explorer_logo.png" in html
     assert "qc_analytics.js" in html
-    assert "qcCohortDistributionsContainer" in html
+    assert "qcYieldDepthDensityBox" in html
+    assert "selectYieldDepthMetric" in html
+    assert "deleteCaseBtn" in html
+    assert "epi2meProgressBox" in html
     assert "qcPanelCoverageSelect" in html
+    # Verify Clínic logo pill is positioned after the New Case / Ingest button (right side of header)
+    assert html.index("openUploadModalBtn") < html.index("clinic-logo-pill")
+
+
+def test_delete_case_endpoint(v15_env):
+    client = v15_env["client"]
+    cid = v15_env["case_id"]
+    res = client.delete(f"/api/cases/{cid}")
+    assert res.status_code == 200
+    data = res.get_json()
+    assert data["status"] == "success"
+    assert data["deleted_case_id"] == cid
+
+    res_check = client.get(f"/api/cases/{cid}")
+    assert res_check.status_code == 404
+
+    res_404 = client.delete(f"/api/cases/{cid}")
+    assert res_404.status_code == 404
+
+
+def test_async_import_job_validation(v15_env):
+    client = v15_env["client"]
+    res = client.post("/api/cases/import_epi2me_async", json={"sample_dir": "/nonexistent/path/xyz"})
+    assert res.status_code == 404
+    res2 = client.get("/api/cases/import_jobs/doesnotexist")
+    assert res2.status_code == 404

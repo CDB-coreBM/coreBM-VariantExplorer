@@ -42,6 +42,19 @@
           <label class="filter-label">Clinical Indication</label>
           <input type="text" id="epi2meIndication" class="filter-control" style="width: 100%;" value="Comprehensive Long-Read Whole Genome Sequencing (wf-human-variation)">
         </div>
+        <!-- Live Ingestion Progress Bar -->
+        <div id="epi2meProgressBox" style="display: none; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 0.7rem 0.85rem;">
+          <div style="display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; margin-bottom: 0.35rem;">
+            <span id="epi2meProgressStage" style="font-weight: 600; color: #0b2545;">Initializing ingestion...</span>
+            <span style="font-weight: 700; color: #0077b6;">
+              <span id="epi2meProgressPct">0%</span>
+              <span id="epi2meProgressElapsed" style="color: #64748b; font-weight: 500; margin-left: 0.35rem;">(0.0s)</span>
+            </span>
+          </div>
+          <div style="width: 100%; height: 8px; background: #e2e8f0; border-radius: 999px; overflow: hidden;">
+            <div id="epi2meProgressBar" style="width: 0%; height: 100%; background: linear-gradient(90deg, #0072ce 0%, #00a896 100%); transition: width 0.3s ease;"></div>
+          </div>
+        </div>
       </form>
 
       <!-- Manual File Upload Form -->

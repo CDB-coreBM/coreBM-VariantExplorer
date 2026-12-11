@@ -154,13 +154,44 @@ function renderNoCaseSelectedState() {
   if (repTbody) {
     repTbody.innerHTML = '<tr><td colspan="10" style="text-align: center; color: var(--text-muted); padding: 3rem;"><i class="fa-solid fa-folder-open" style="font-size: 2rem; margin-bottom: 0.75rem; color: #64748b; display: block;"></i>Please select a clinical case from the header dropdown or ingest a new sample.</td></tr>';
   }
+  const delBtn = document.getElementById('deleteCaseBtn');
+  if (delBtn) delBtn.disabled = true;
 }
+
+async function deleteActiveCase() {
+  if (!AppState.activeCaseId) {
+    showToast('Please select a clinical case first.', 'warning');
+    return;
+  }
+  const c = (AppState.activeCaseData && AppState.activeCaseData.case) || {};
+  const label = c.sample_name || c.case_id || `ID ${AppState.activeCaseId}`;
+  const confirmed = window.confirm(
+    `Permanently eliminate case "${label}" from the platform?\n\nThis removes all ingested SNV, SV, methylation, repeat, and report records from the database (source EPI2ME files on disk are NOT deleted).`
+  );
+  if (!confirmed) return;
+
+  try {
+    const res = await fetch(`/api/cases/${AppState.activeCaseId}`, { method: 'DELETE' });
+    const data = await res.json();
+    if (!res.ok || data.status !== 'success') {
+      throw new Error(data.message || `HTTP ${res.status}`);
+    }
+    showToast(data.message || `Case "${label}" deleted.`, 'success');
+    await loadCases();
+  } catch (err) {
+    console.error('Failed to delete case:', err);
+    showToast(`Failed to delete case: ${err.message}`, 'error');
+  }
+}
+window.deleteActiveCase = deleteActiveCase;
 
 async function fetchActiveCaseDetails() {
   if (!AppState.activeCaseId) {
     renderNoCaseSelectedState();
     return;
   }
+  const delBtn = document.getElementById('deleteCaseBtn');
+  if (delBtn) delBtn.disabled = false;
   const requestedCaseId = AppState.activeCaseId;
   try {
     const res = await fetch(`/api/cases/${requestedCaseId}`);
@@ -561,7 +592,23 @@ async function handleIngestSubmit() {
         return;
       }
 
-      const res = await fetch('/api/cases/import_epi2me', {
+      const progBox = document.getElementById('epi2meProgressBox');
+      const progBar = document.getElementById('epi2meProgressBar');
+      const progPct = document.getElementById('epi2meProgressPct');
+      const progStage = document.getElementById('epi2meProgressStage');
+      const progElapsed = document.getElementById('epi2meProgressElapsed');
+
+      const setProg = (pct, stage, elapsed) => {
+        if (progBox) progBox.style.display = 'block';
+        if (progBar) progBar.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+        if (progPct) progPct.textContent = `${Math.round(pct)}%`;
+        if (progStage) progStage.textContent = stage;
+        if (progElapsed && elapsed !== undefined) progElapsed.textContent = `(${Number(elapsed).toFixed(1)}s)`;
+      };
+
+      setProg(2, 'Starting EPI2ME ingestion job...', 0);
+
+      const startRes = await fetch('/api/cases/import_epi2me_async', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -571,18 +618,40 @@ async function handleIngestSubmit() {
           indication: indication
         })
       });
-      const data = await res.json();
-      if (!res.ok) {
-        showToast(data.message || 'EPI2ME import failed', 'error');
+      const startData = await startRes.json();
+      if (!startRes.ok || !startData.job_id) {
+        if (progBox) progBox.style.display = 'none';
+        showToast(startData.message || 'EPI2ME import failed to start', 'error');
         return;
       }
 
-      showToast(data.message || 'EPI2ME case imported successfully', 'success');
+      const jobId = startData.job_id;
+      let finalJob = null;
+      while (true) {
+        await new Promise((r) => setTimeout(r, 750));
+        const pollRes = await fetch(`/api/cases/import_jobs/${encodeURIComponent(jobId)}`);
+        const pollData = await pollRes.json();
+        if (!pollRes.ok || !pollData.job) {
+          throw new Error(pollData.message || 'Lost connection to ingestion job');
+        }
+        const job = pollData.job;
+        setProg(job.percent || 0, job.stage || 'Ingesting...', job.elapsed_seconds || 0);
+        if (job.status === 'completed') {
+          finalJob = job;
+          break;
+        }
+        if (job.status === 'error') {
+          throw new Error(job.error || 'EPI2ME import failed');
+        }
+      }
+
+      showToast(`Imported case in ${finalJob.elapsed_seconds}s`, 'success');
+      if (progBox) setTimeout(() => { progBox.style.display = 'none'; }, 1200);
       closeUploadModal();
       await loadCases();
       const select = document.getElementById('activeCaseSelect');
-      if (select && data.case_id) {
-        select.value = String(data.case_id);
+      if (select && finalJob.case_id) {
+        select.value = String(finalJob.case_id);
         select.dispatchEvent(new Event('change'));
       }
     } else {
