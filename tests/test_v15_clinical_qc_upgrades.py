@@ -264,3 +264,62 @@ def test_async_import_job_validation(v15_env):
     assert res.status_code == 404
     res2 = client.get("/api/cases/import_jobs/doesnotexist")
     assert res2.status_code == 404
+
+
+def test_igv_ont_depth_coverage_auto_discovery(v15_env):
+    client = v15_env["client"]
+    cid = v15_env["case_id"]
+    res = client.get(f"/api/igv/config?case_id={cid}")
+    assert res.status_code == 200
+    data = res.get_json()
+    cov_tracks = [t for t in data.get("tracks", []) if t.get("category") == "coverage"]
+    assert len(cov_tracks) == 1
+    assert "regions.bed.gz" in cov_tracks[0]["url"]
+    assert cov_tracks[0]["format"] == "bedgraph"
+
+
+def test_gene_exon_coverage_endpoint(v15_env):
+    client = v15_env["client"]
+    cid = v15_env["case_id"]
+    res = client.get(f"/api/cases/{cid}/gene_exon_coverage?gene=TP53")
+    assert res.status_code == 200
+    data = res.get_json()
+    assert data["available"] is True
+    assert data["gene_symbol"] == "TP53"
+    assert len(data["transcripts"]) >= 1
+    tx0 = data["transcripts"][0]
+    assert len(tx0["exons"]) >= 5
+    assert "limitation_text" in tx0
+
+
+def test_hpo_dictionary_and_variant_filtering(v15_env):
+    client = v15_env["client"]
+    cid = v15_env["case_id"]
+
+    # 1. HPO stats & search
+    st = client.get("/api/hpo/stats").get_json()
+    assert st["term_count"] > 10000
+    assert st["unique_gene_count"] > 4000
+
+    sr = client.get("/api/hpo/search?q=TP53&limit=10").get_json()
+    assert sr["total"] > 0
+    first_id = sr["terms"][0]["id"]
+
+    # 2. HPO term detail
+    td = client.get(f"/api/hpo/terms/{first_id}").get_json()
+    assert "TP53" in td["term"]["genes"]
+
+    # 3. Filter SNVs and SVs by that HPO term -> should return TP53 hits
+    snv_r = client.get(f"/api/variants/snv?case_id={cid}&hpo_ids={first_id}").get_json()
+    assert any(v["gene_symbol"] == "TP53" for v in snv_r["variants"])
+
+    sv_r = client.get(f"/api/variants/sv?case_id={cid}&hpo_ids={first_id}").get_json()
+    assert any("TP53" in (v.get("genes_affected") or "") for v in sv_r["structural_variants"])
+
+    # 4. Verify HPO UI & Clinical Dictionaries tab rendered
+    html = client.get("/").get_data(as_text=True)
+    assert "hpo-view" in html
+    assert "snvHpoInput" in html
+    assert "svHpoInput" in html
+    assert "methHpoInput" in html
+    assert "hpo_dictionary.js" in html

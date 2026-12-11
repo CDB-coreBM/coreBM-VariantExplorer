@@ -50,6 +50,15 @@
         <span class="filter-label">Gene / Locus:</span>
         <input type="text" id="snvGeneFilter" class="filter-control" placeholder="e.g. ACADM, chr1:75745916..." style="width: 175px;">
       </div>
+
+      <div class="filter-input-group hpo-filter-wrapper">
+        <span class="filter-label"><i class="fa-solid fa-stethoscope" style="color: #0072ce;"></i> HPO Terms:</span>
+        <div class="hpo-autocomplete-box">
+          <input type="text" id="snvHpoInput" class="filter-control" placeholder="Search HPO (e.g. Seizure, HP:0001250)..." style="width: 215px;" autocomplete="off">
+          <div id="snvHpoDropdown" class="hpo-dropdown-menu"></div>
+        </div>
+        <div id="snvHpoChips" class="hpo-chips-bar"></div>
+      </div>
       
       <div class="filter-input-group">
         <span class="filter-label">ACMG Class:</span>

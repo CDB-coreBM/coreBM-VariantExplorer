@@ -247,6 +247,7 @@ function switchView(viewId) {
   else if (viewId === 'methylation-view') loadMethylationRegions();
   else if (viewId === 'locus-view') { if (typeof initIgvBrowser === 'function') initIgvBrowser(); }
   else if (viewId === 'report-view') updateClinicalReport(AppState.activeCaseData);
+  else if (viewId === 'hpo-view') { if (typeof loadHpoDictionaryView === 'function') loadHpoDictionaryView(); }
 }
 
 function updateHeaderBadges(caseData) {

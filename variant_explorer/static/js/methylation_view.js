@@ -51,6 +51,8 @@ async function loadMethylationRegions() {
     asm_only: asmOnly,
   });
   if (panelId) params.append('panel_id', panelId);
+  const hpoIds = typeof getSelectedHpoIds === 'function' ? getSelectedHpoIds('meth') : [];
+  if (hpoIds.length > 0) params.append('hpo_ids', hpoIds.join(','));
 
   const tbody = document.getElementById('methTableBody');
   if (tbody) {
@@ -72,7 +74,7 @@ async function loadMethylationRegions() {
         : (result.has_live_bedmethyl ? 'Whole-Genome modkit 5mC (Live Tabix Indexed)' : 'Ingested Clinical Methylation Regions');
     }
 
-    const hasExplicitSelection = Boolean(panelId || gene || target || minPercent || asmOnly === 'true' || methShowCuratedSentinel);
+    const hasExplicitSelection = Boolean(panelId || gene || target || minPercent || asmOnly === 'true' || hpoIds.length > 0 || methShowCuratedSentinel);
     const methTotalEl = document.getElementById('methSummaryTotal');
 
     // Before the user selects a panel, gene list, or genomic interval:
@@ -649,6 +651,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (tF) tF.value = '';
       if (mF) mF.value = '';
       if (aF) aF.checked = false;
+      if (typeof clearHpoSelection === 'function') clearHpoSelection('meth', false);
       methShowCuratedSentinel = false;
       loadMethylationRegions();
     });

@@ -627,3 +627,328 @@ def calculate_acmg_bayesian_points(criteria_codes: List[str]) -> Tuple[int, str,
         acmg_class = "VUS"
 
     return points, acmg_class, valid
+
+
+_MANE_CACHE_MEM: Dict[str, Any] = {}
+
+
+def _mane_cache_path() -> str:
+    return os.path.join(os.path.dirname(__file__), "data", "mane_exon_cache.json")
+
+
+def fetch_mane_transcript_exons(gene_symbol: str) -> Optional[Dict[str, Any]]:
+    """
+    Retrieves MANE Select (and MANE Plus Clinical if present) transcript exon coordinates
+    for a human GRCh38 gene symbol via Ensembl REST API, cached locally for speed.
+    Falls back to CANONICAL_GENE_MODELS when offline.
+    """
+    import json as _json
+    import urllib.request
+    import urllib.error
+
+    sym = (gene_symbol or "").strip().upper()
+    if not sym:
+        return None
+
+    if sym in _MANE_CACHE_MEM:
+        return _MANE_CACHE_MEM[sym]
+
+    cpath = _mane_cache_path()
+    disk_cache: Dict[str, Any] = {}
+    if os.path.isfile(cpath):
+        try:
+            with open(cpath, "r", encoding="utf-8") as f:
+                disk_cache = _json.load(f)
+            if sym in disk_cache:
+                _MANE_CACHE_MEM[sym] = disk_cache[sym]
+                return disk_cache[sym]
+        except Exception:
+            disk_cache = {}
+
+    # 1. Try Ensembl GRCh38 REST API for authoritative MANE Select / MANE Plus Clinical
+    result: Optional[Dict[str, Any]] = None
+    try:
+        url = f"https://rest.ensembl.org/lookup/symbol/homo_sapiens/{sym}?expand=1;mane=1"
+        req = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "coreBM-VariantExplorer/1.5"})
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            payload = _json.loads(resp.read().decode("utf-8"))
+
+        raw_chrom = str(payload.get("seq_region_name") or "")
+        chrom = raw_chrom if raw_chrom.startswith("chr") else f"chr{raw_chrom}"
+        strand = int(payload.get("strand") or 1)
+        transcripts_raw = payload.get("Transcript") or []
+
+        selected = []
+        for tr in transcripts_raw:
+            mane_list = tr.get("MANE") or []
+            mane_type = None
+            refseq_id = None
+            if isinstance(mane_list, list) and mane_list:
+                for m in mane_list:
+                    m_type = str(m.get("type") or "")
+                    if "MANE_Select" in m_type or "Select" in m_type:
+                        mane_type = "MANE Select"
+                        refseq_id = m.get("refseq_match") or m.get("id")
+                    elif "Plus_Clinical" in m_type:
+                        mane_type = "MANE Plus Clinical"
+                        refseq_id = m.get("refseq_match") or m.get("id")
+            if not mane_type and tr.get("is_canonical"):
+                mane_type = "Canonical (Ensembl)"
+
+            if mane_type:
+                raw_exons = tr.get("Exon") or []
+                # Order in biological 5'->3' transcription order
+                raw_exons.sort(key=lambda e: int(e["start"]), reverse=(strand == -1))
+                exons = [
+                    {
+                        "exon_number": idx + 1,
+                        "exon_id": e.get("id", f"Exon_{idx + 1}"),
+                        "start": int(e["start"]),
+                        "end": int(e["end"]),
+                        "length": max(1, int(e["end"]) - int(e["start"]) + 1),
+                    }
+                    for idx, e in enumerate(raw_exons)
+                ]
+                selected.append({
+                    "transcript_id": tr.get("id", ""),
+                    "refseq_id": refseq_id,
+                    "mane_type": mane_type,
+                    "start": int(tr.get("start") or payload.get("start") or 0),
+                    "end": int(tr.get("end") or payload.get("end") or 0),
+                    "exon_count": len(exons),
+                    "exons": exons,
+                })
+
+        # Sort so MANE Select is first, MANE Plus Clinical second
+        priority_map = {"MANE Select": 0, "MANE Plus Clinical": 1, "Canonical (Ensembl)": 2}
+        selected.sort(key=lambda x: priority_map.get(x["mane_type"], 3))
+        # Deduplicate if canonical was already MANE Select
+        if any(t["mane_type"] == "MANE Select" for t in selected):
+            selected = [t for t in selected if t["mane_type"] in ("MANE Select", "MANE Plus Clinical")]
+
+        if selected:
+            result = {
+                "gene_symbol": payload.get("display_name") or sym,
+                "chrom": chrom,
+                "strand": strand,
+                "start": int(payload.get("start") or 0),
+                "end": int(payload.get("end") or 0),
+                "source": "Ensembl GRCh38 (MANE)",
+                "transcripts": selected,
+            }
+    except Exception:
+        result = None
+
+    # 2. Fallback to built-in CANONICAL_GENE_MODELS if offline
+    if not result:
+        try:
+            from .igv_manager import CANONICAL_GENE_MODELS
+            g_mod = CANONICAL_GENE_MODELS.get(sym)
+            if g_mod and g_mod.get("exons"):
+                ex_list = [
+                    {
+                        "exon_number": idx + 1,
+                        "exon_id": f"{sym}_ex{idx + 1}",
+                        "start": int(s),
+                        "end": int(e),
+                        "length": max(1, int(e) - int(s) + 1),
+                    }
+                    for idx, (s, e) in enumerate(g_mod["exons"])
+                ]
+                result = {
+                    "gene_symbol": sym,
+                    "chrom": g_mod["chrom"],
+                    "strand": 1 if g_mod.get("strand", "+") == "+" else -1,
+                    "start": int(g_mod["start"]),
+                    "end": int(g_mod["end"]),
+                    "source": "Local Canonical RefSeq Model",
+                    "transcripts": [{
+                        "transcript_id": g_mod.get("transcript", "RefSeq Canonical"),
+                        "refseq_id": g_mod.get("transcript"),
+                        "mane_type": "MANE Select (Local)",
+                        "start": int(g_mod["start"]),
+                        "end": int(g_mod["end"]),
+                        "exon_count": len(ex_list),
+                        "exons": ex_list,
+                    }],
+                }
+        except Exception:
+            result = None
+
+    if result:
+        _MANE_CACHE_MEM[sym] = result
+        try:
+            disk_cache[sym] = result
+            os.makedirs(os.path.dirname(cpath), exist_ok=True)
+            with open(cpath, "w", encoding="utf-8") as f:
+                _json.dump(disk_cache, f)
+        except Exception:
+            pass
+
+    return result
+
+
+def compute_gene_exon_coverage(
+    case_id: int,
+    gene_symbol: str,
+    conn: sqlite3.Connection,
+) -> Dict[str, Any]:
+    """
+    Computes exon-level coverage metrics (Mean Depth, Min Depth, % >=15x, >=20x, >=30x)
+    for MANE Select and MANE Plus Clinical transcripts using the case's mosdepth BED tracks.
+    """
+    sym = (gene_symbol or "").strip().upper()
+    gene_model = fetch_mane_transcript_exons(sym)
+    if not gene_model or not gene_model.get("transcripts"):
+        return {
+            "available": False,
+            "gene_symbol": sym,
+            "message": f"Could not resolve MANE Select transcript exon coordinates for '{sym}'.",
+        }
+
+    sample_dir = resolve_case_epi2me_dir(case_id, conn)
+    if not sample_dir:
+        return {
+            "available": False,
+            "gene_symbol": sym,
+            "message": "No mosdepth coverage files registered for this case.",
+        }
+
+    regions_files = sorted(glob.glob(os.path.join(sample_dir, "*.regions.bed.gz")))
+    thresh_files = sorted(glob.glob(os.path.join(sample_dir, "*.thresholds.bed.gz")))
+    if not regions_files and not thresh_files:
+        return {
+            "available": False,
+            "gene_symbol": sym,
+            "message": "mosdepth regions/thresholds BED files not found in EPI2ME directory.",
+        }
+
+    chrom = gene_model["chrom"]
+    g_start = int(gene_model["start"])
+    g_end = int(gene_model["end"])
+
+    # Collect mosdepth bins overlapping the gene span once
+    region_bins: List[Tuple[int, int, float]] = []
+    if regions_files:
+        with gzip.open(regions_files[0], "rt", encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                if not line or line.startswith("#"):
+                    continue
+                parts = line.split("\t")
+                if len(parts) < 4 or parts[0] != chrom:
+                    continue
+                try:
+                    s, e, d = int(parts[1]), int(parts[2]), float(parts[3])
+                except ValueError:
+                    continue
+                if e >= g_start and s <= g_end:
+                    region_bins.append((s, e, d))
+
+    thresh_bins: List[Tuple[int, int, int, int, int]] = []
+    if thresh_files:
+        with gzip.open(thresh_files[0], "rt", encoding="utf-8", errors="ignore") as f:
+            idx_15 = idx_20 = idx_30 = -1
+            for line in f:
+                if line.startswith("#"):
+                    hdr = [h.strip().upper() for h in line.lstrip("#").strip().split("\t")]
+                    if "15X" in hdr: idx_15 = hdr.index("15X")
+                    if "20X" in hdr: idx_20 = hdr.index("20X")
+                    if "30X" in hdr: idx_30 = hdr.index("30X")
+                    continue
+                parts = line.split("\t")
+                if len(parts) < 5 or parts[0] != chrom:
+                    continue
+                try:
+                    s, e = int(parts[1]), int(parts[2])
+                except ValueError:
+                    continue
+                if e >= g_start and s <= g_end:
+                    b15 = int(parts[idx_15]) if 0 <= idx_15 < len(parts) else 0
+                    b20 = int(parts[idx_20]) if 0 <= idx_20 < len(parts) else 0
+                    b30 = int(parts[idx_30]) if 0 <= idx_30 < len(parts) else 0
+                    thresh_bins.append((s, e, b15, b20, b30))
+
+    enriched_transcripts = []
+    for tr in gene_model["transcripts"]:
+        ex_rows = []
+        pass_c = border_c = low_c = 0
+        low_exon_labels = []
+
+        for ex in tr["exons"]:
+            es, ee = ex["start"], ex["end"]
+            depths = [d for (bs, be, d) in region_bins if be >= es and bs <= ee]
+            mean_d = round(sum(depths) / len(depths), 1) if depths else 0.0
+            min_d = round(min(depths), 1) if depths else 0.0
+
+            span = b15_tot = b20_tot = b30_tot = 0
+            for (bs, be, b15, b20, b30) in thresh_bins:
+                if be >= es and bs <= ee:
+                    span += max(1, be - bs)
+                    b15_tot += b15
+                    b20_tot += b20
+                    b30_tot += b30
+
+            pct_15 = round(min(100.0, (b15_tot / span) * 100.0), 1) if span > 0 else None
+            pct_20 = round(min(100.0, (b20_tot / span) * 100.0), 1) if span > 0 else None
+            pct_30 = round(min(100.0, (b30_tot / span) * 100.0), 1) if span > 0 else None
+
+            if mean_d >= 20.0 and (pct_20 is None or pct_20 >= 80.0):
+                status = "Pass (>=20x)"
+                pass_c += 1
+            elif mean_d >= 15.0:
+                status = "Borderline (15-20x)"
+                border_c += 1
+                low_exon_labels.append(f"Exon {ex['exon_number']} ({mean_d:.1f}x, {pct_20 if pct_20 is not None else '-'}% >=20x)")
+            else:
+                status = "Low Coverage (<15x)"
+                low_c += 1
+                low_exon_labels.append(f"Exon {ex['exon_number']} ({mean_d:.1f}x, {pct_20 if pct_20 is not None else '-'}% >=20x)")
+
+            ex_rows.append({
+                "exon_number": ex["exon_number"],
+                "exon_id": ex.get("exon_id"),
+                "start": es,
+                "end": ee,
+                "length": ex["length"],
+                "mean_depth": mean_d,
+                "min_depth": min_d,
+                "pct_15x": pct_15,
+                "pct_20x": pct_20,
+                "pct_30x": pct_30,
+                "qc_status": status,
+            })
+
+        tx_label = f"{tr['transcript_id']}" + (f" / {tr['refseq_id']}" if tr.get("refseq_id") else "")
+        if low_exon_labels:
+            lim_text = (
+                f"Coverage Limitation — {gene_model['gene_symbol']} ({tr['mane_type']}: {tx_label}, {chrom}): "
+                f"Suboptimal sequencing depth (<20x ISO 15189 target) detected in {len(low_exon_labels)}/{len(ex_rows)} exons: "
+                f"{'; '.join(low_exon_labels)}. Sensitivity for heterozygous SNVs/small indels in these exons may be reduced."
+            )
+        else:
+            lim_text = (
+                f"Coverage Audit — {gene_model['gene_symbol']} ({tr['mane_type']}: {tx_label}, {chrom}): "
+                f"All {len(ex_rows)} exons achieved >=20x clinical sequencing depth."
+            )
+
+        enriched_transcripts.append({
+            "transcript_id": tr["transcript_id"],
+            "refseq_id": tr.get("refseq_id"),
+            "mane_type": tr["mane_type"],
+            "start": tr["start"],
+            "end": tr["end"],
+            "summary": {"total_exons": len(ex_rows), "pass_20x": pass_c, "borderline": border_c, "low": low_c},
+            "limitation_text": lim_text,
+            "exons": ex_rows,
+        })
+
+    return {
+        "available": True,
+        "gene_symbol": gene_model["gene_symbol"],
+        "chrom": chrom,
+        "strand": gene_model["strand"],
+        "start": g_start,
+        "end": g_end,
+        "source": gene_model["source"],
+        "transcripts": enriched_transcripts,
+    }

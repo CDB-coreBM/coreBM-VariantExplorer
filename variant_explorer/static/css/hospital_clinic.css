@@ -1344,3 +1344,77 @@ body.is-resizing-sidebar {
   border-color: #047857;
   color: #ffffff;
 }
+
+/* =====================================================================
+   HPO Multi-Select Autocomplete Filter & Selected Chips
+   ===================================================================== */
+.hpo-filter-wrapper {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.hpo-autocomplete-box {
+  position: relative;
+}
+
+.hpo-dropdown-menu {
+  display: none;
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  width: 340px;
+  max-height: 260px;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  box-shadow: 0 10px 25px rgba(15, 23, 42, 0.16);
+  z-index: 1200;
+}
+
+.hpo-dropdown-item {
+  padding: 0.45rem 0.65rem;
+  font-size: 0.78rem;
+  color: #1e293b;
+  cursor: pointer;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.hpo-dropdown-item:hover {
+  background: #eff6ff;
+}
+
+.hpo-chips-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.hpo-selected-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  background: #eff6ff;
+  border: 1px solid #93c5fd;
+  color: #1e3a8a;
+  font-size: 0.72rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+}
+
+.hpo-chip-remove {
+  background: none;
+  border: none;
+  color: #1d4ed8;
+  font-weight: 700;
+  font-size: 0.85rem;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0 0.1rem;
+}
+
+.hpo-chip-remove:hover {
+  color: #dc2626;
+}

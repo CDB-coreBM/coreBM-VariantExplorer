@@ -121,6 +121,15 @@
           <span class="filter-label">Search Gene:</span>
           <input type="text" id="svGeneFilter" class="filter-control" placeholder="e.g. MSH2, DMD, BCR..." style="width: 130px;">
         </div>
+
+        <div class="filter-input-group hpo-filter-wrapper">
+          <span class="filter-label"><i class="fa-solid fa-stethoscope" style="color: #0072ce;"></i> HPO Terms:</span>
+          <div class="hpo-autocomplete-box">
+            <input type="text" id="svHpoInput" class="filter-control" placeholder="Search HPO (e.g. Ataxia, HP:0001251)..." style="width: 205px;" autocomplete="off">
+            <div id="svHpoDropdown" class="hpo-dropdown-menu"></div>
+          </div>
+          <div id="svHpoChips" class="hpo-chips-bar"></div>
+        </div>
         
         <div class="filter-input-group">
           <span class="filter-label">SV Type:</span>

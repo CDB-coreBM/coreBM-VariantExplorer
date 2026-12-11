@@ -1,0 +1,70 @@
+<!-- Clinical Dictionaries & HPO Phenotype-to-Gene Catalog View -->
+<div class="view-section" id="hpo-view">
+  <div class="case-summary-card">
+    <div>
+      <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--primary-navy);">
+        <i class="fa-solid fa-book-medical" style="color: var(--clinical-blue);"></i> Clinical Dictionaries — Human Phenotype Ontology (HPO)
+      </h3>
+      <p style="font-size: 0.82rem; color: var(--text-muted);">
+        Browse and search the complete official JAX Human Phenotype Ontology (HPO) phenotype-to-gene catalog. Search by HPO ID (<code>HP:0001250</code>), phenotype name (<code>Seizure</code>), or gene symbol (<code>SCN1A</code>).
+      </p>
+    </div>
+    <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+      <span id="hpoDictStatsBadge" class="badge" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe; font-size: 0.8rem; padding: 0.3rem 0.65rem;">Loading HPO catalog...</span>
+    </div>
+  </div>
+
+  <!-- Search Bar -->
+  <div class="filter-card" style="margin-bottom: 1rem;">
+    <div style="display: flex; gap: 0.65rem; align-items: center; flex-wrap: wrap;">
+      <div style="flex: 1; min-width: 260px; position: relative;">
+        <input type="text" id="hpoDictSearchInput" class="filter-control" style="width: 100%; padding-left: 2rem;" placeholder="Search HPO ID (HP:0001250), phenotype (Cardiomyopathy, Ataxia), or gene (BRCA1, TP53)...">
+        <i class="fa-solid fa-magnifying-glass" style="position: absolute; left: 0.7rem; top: 50%; transform: translateY(-50%); color: #64748b; font-size: 0.82rem;"></i>
+      </div>
+      <button type="button" class="btn btn-primary" onclick="searchHpoDictionary(0)">
+        <i class="fa-solid fa-search"></i> Search
+      </button>
+      <button type="button" class="btn btn-secondary" onclick="resetHpoDictionarySearch()">
+        <i class="fa-solid fa-rotate-left"></i> Reset
+      </button>
+    </div>
+    <div id="hpoDictResultSummary" style="margin-top: 0.5rem; font-size: 0.78rem; color: #475569;"></div>
+  </div>
+
+  <!-- Split Master-Detail Dictionary Layout -->
+  <div style="display: grid; grid-template-columns: minmax(340px, 1.3fr) minmax(300px, 1fr); gap: 1rem; align-items: start;">
+    <!-- Left: HPO Term Results Table -->
+    <div class="filter-card" style="padding: 0; overflow: hidden;">
+      <div style="max-height: 540px; overflow-y: auto;">
+        <table class="clinic-table" style="font-size: 0.82rem; margin: 0;">
+          <thead>
+            <tr>
+              <th style="width: 115px;">HPO ID</th>
+              <th>Phenotype Term</th>
+              <th style="width: 85px;">Genes</th>
+              <th>Preview Genes</th>
+            </tr>
+          </thead>
+          <tbody id="hpoDictTableBody">
+            <tr><td colspan="4" style="text-align: center; padding: 2rem; color: #64748b;">Loading HPO dictionary...</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="display: flex; justify-content: space-between; align-items: center; padding: 0.6rem 0.85rem; border-top: 1px solid var(--border-color); background: #f8fafc; font-size: 0.78rem;">
+        <span id="hpoDictPageInfo" style="color: #475569;">Page 1</span>
+        <div style="display: flex; gap: 0.4rem;">
+          <button type="button" id="hpoDictPrevBtn" class="btn btn-secondary" style="padding: 0.2rem 0.6rem; font-size: 0.76rem;" onclick="prevHpoDictPage()">Prev</button>
+          <button type="button" id="hpoDictNextBtn" class="btn btn-secondary" style="padding: 0.2rem 0.6rem; font-size: 0.76rem;" onclick="nextHpoDictPage()">Next</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Selected HPO Term Full Gene List & Quick Apply -->
+    <div class="filter-card" id="hpoDictDetailCard" style="min-height: 280px;">
+      <div style="text-align: center; color: #64748b; padding: 2.5rem 1rem; font-size: 0.84rem;">
+        <i class="fa-solid fa-hand-pointer" style="font-size: 1.6rem; color: #94a3b8; display: block; margin-bottom: 0.5rem;"></i>
+        Click any HPO term on the left to inspect its complete associated gene list and apply it directly as a filter in SNVs, SVs, or DNA Methylation.
+      </div>
+    </div>
+  </div>
+</div>

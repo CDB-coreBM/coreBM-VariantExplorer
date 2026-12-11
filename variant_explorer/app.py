@@ -354,6 +354,7 @@ def create_app(db_path: Optional[str] = None) -> Flask:
 
         gene = request.args.get("gene", "").strip()
         panel_id = request.args.get("panel_id", "").strip()
+        hpo_ids_raw = request.args.get("hpo_ids", "").strip()
         acmg_class = request.args.get("acmg_class", "").strip()
         consequence = request.args.get("consequence", "").strip()
         search = request.args.get("search", "").strip()
@@ -401,6 +402,28 @@ def create_app(db_path: Optional[str] = None) -> Flask:
                         params.extend(panel_genes)
             except Exception as e:
                 app.logger.warning(f"Error filtering by panel_id {panel_id}: {e}")
+
+        if hpo_ids_raw:
+            from .hpo_engine import resolve_genes_for_hpo_ids
+            hpo_list = [h.strip() for h in hpo_ids_raw.split(",") if h.strip()]
+            hpo_res = resolve_genes_for_hpo_ids(hpo_list)
+            hpo_genes = hpo_res.get("genes") or []
+            if hpo_genes:
+                # SQLite supports up to ~999 bind params per query; chunk safely if >800
+                if len(hpo_genes) <= 800:
+                    placeholders = ",".join(["?"] * len(hpo_genes))
+                    where_clauses.append(f"gene_symbol IN ({placeholders}) COLLATE NOCASE")
+                    params.extend(hpo_genes)
+                else:
+                    or_chunks = []
+                    for i in range(0, len(hpo_genes), 500):
+                        ch = hpo_genes[i:i + 500]
+                        ph = ",".join(["?"] * len(ch))
+                        or_chunks.append(f"gene_symbol IN ({ph}) COLLATE NOCASE")
+                        params.extend(ch)
+                    where_clauses.append("(" + " OR ".join(or_chunks) + ")")
+            else:
+                where_clauses.append("1 = 0")
 
         if gene:
             locus_match = re.match(r'^(chr[0-9a-zA-Z]+|[0-9a-zA-Z]+):(\d+)$', gene)
@@ -555,6 +578,7 @@ def create_app(db_path: Optional[str] = None) -> Flask:
 
         sv_type = request.args.get("sv_type", "").strip()
         panel_id = request.args.get("panel_id", "").strip()
+        hpo_ids_raw = request.args.get("hpo_ids", "").strip()
         min_len = (request.args.get("min_len") or request.args.get("min_length") or "").strip()
         max_len = (request.args.get("max_len") or request.args.get("max_length") or "").strip()
         gene = request.args.get("gene", "").strip()
@@ -602,6 +626,39 @@ def create_app(db_path: Optional[str] = None) -> Flask:
                         where_clauses.append("(" + " OR ".join(subclauses) + ")")
             except Exception as e:
                 app.logger.warning(f"Error filtering SVs by panel_id {panel_id}: {e}")
+
+        if hpo_ids_raw:
+            from .hpo_engine import resolve_genes_for_hpo_ids
+            hpo_list = [h.strip() for h in hpo_ids_raw.split(",") if h.strip()]
+            hpo_gene_set = set(resolve_genes_for_hpo_ids(hpo_list).get("genes") or [])
+            if hpo_gene_set:
+                # Match against actual SV genes present in this case (zero truncation even for 3000+ gene HPO terms)
+                cursor.execute(
+                    "SELECT id, genes_affected FROM variants_sv WHERE case_id = ? AND genes_affected IS NOT NULL AND genes_affected != ''",
+                    (case_id,),
+                )
+                matched_sv_ids = []
+                for sv_r in cursor.fetchall():
+                    g_tokens = [tok.strip().upper() for tok in str(sv_r["genes_affected"]).split(",") if tok.strip()]
+                    if any(tok in hpo_gene_set for tok in g_tokens):
+                        matched_sv_ids.append(sv_r["id"])
+                if matched_sv_ids:
+                    if len(matched_sv_ids) <= 800:
+                        ph = ",".join(["?"] * len(matched_sv_ids))
+                        where_clauses.append(f"id IN ({ph})")
+                        params.extend(matched_sv_ids)
+                    else:
+                        or_chunks = []
+                        for i in range(0, len(matched_sv_ids), 500):
+                            ch = matched_sv_ids[i:i + 500]
+                            ph = ",".join(["?"] * len(ch))
+                            or_chunks.append(f"id IN ({ph})")
+                            params.extend(ch)
+                        where_clauses.append("(" + " OR ".join(or_chunks) + ")")
+                else:
+                    where_clauses.append("1 = 0")
+            else:
+                where_clauses.append("1 = 0")
 
         if sv_type:
             where_clauses.append("sv_type = ?")
@@ -831,6 +888,7 @@ def create_app(db_path: Optional[str] = None) -> Flask:
         status = request.args.get("status", "").strip()
         gene = request.args.get("gene", "").strip()
         panel_id = request.args.get("panel_id", "").strip()
+        hpo_ids_raw = request.args.get("hpo_ids", "").strip()
         region_str = request.args.get("region", "").strip()
         min_percent = request.args.get("min_percent", "").strip()
         asm_only = request.args.get("asm_only", "0") in ("1", "true")
@@ -907,6 +965,15 @@ def create_app(db_path: Optional[str] = None) -> Flask:
         # Support single or comma/semicolon/space-separated list of genes and/or chr:start-end regions
         raw_query = region_str or gene
         query_tokens = [tok.strip() for tok in re.split(r"[\s,;]+", raw_query) if tok.strip()] if raw_query else []
+        if hpo_ids_raw:
+            from .hpo_engine import resolve_genes_for_hpo_ids
+            hpo_list = [h.strip() for h in hpo_ids_raw.split(",") if h.strip()]
+            hpo_genes = resolve_genes_for_hpo_ids(hpo_list).get("genes") or []
+            if query_tokens:
+                hpo_set = set(hpo_genes)
+                query_tokens = [t for t in query_tokens if t.upper() in hpo_set or ":" in t]
+            else:
+                query_tokens = hpo_genes[:200]
         coord_re = re.compile(r'^(chr[0-9a-zA-Z]+|[0-9a-zA-Z]+):([\d,]+)-([\d,]+)$')
 
         rows = []
@@ -1752,22 +1819,38 @@ def create_app(db_path: Optional[str] = None) -> Flask:
                 return None
             return f"/api/stream/files/{path_str.lstrip('/')}"
 
-        # Add coverage track if available for THIS case
-        if has_coverage:
-            cov_f = file_map["coverage_bedgraph"]
-            tracks.append({
+        # Add coverage track if available for THIS case (or auto-discover mosdepth *.regions.bed.gz)
+        cov_f = file_map.get("coverage_bedgraph")
+        if not cov_f:
+            import glob as _glob
+            from .clinical_analytics import resolve_case_epi2me_dir
+            _conn2 = get_db_connection(app.config.get("DB_PATH"))
+            _sdir = resolve_case_epi2me_dir(case_id, _conn2)
+            _conn2.close()
+            if _sdir:
+                _regs = sorted(_glob.glob(os.path.join(_sdir, "*.regions.bed.gz")))
+                if _regs:
+                    _idx = f"{_regs[0]}.tbi" if os.path.isfile(f"{_regs[0]}.tbi") else (f"{_regs[0]}.csi" if os.path.isfile(f"{_regs[0]}.csi") else None)
+                    cov_f = {"file_path": _regs[0], "index_path": _idx}
+
+        if cov_f:
+            cov_track = {
                 "name": f"{sample_label} ONT Depth Coverage",
                 "category": "coverage",
                 "type": "wig",
                 "format": "bedgraph",
-                "url": to_stream_url(cov_f['file_path']),
-                "indexURL": to_stream_url(cov_f.get("index_path")),
+                "url": to_stream_url(cov_f["file_path"]),
                 "order": 2,
-                "height": 50,
+                "height": 55,
                 "color": "#00a896",
+                "autoscale": True,
                 "min": 0,
-                "max": 120
-            })
+            }
+            if cov_f.get("index_path"):
+                cov_track["indexURL"] = to_stream_url(cov_f["index_path"])
+            else:
+                cov_track["indexed"] = False
+            tracks.append(cov_track)
 
         # Add Alignments track (CRAM or BAM)
         if has_cram:
@@ -2427,6 +2510,57 @@ def create_app(db_path: Optional[str] = None) -> Flask:
             "panel_version": p_row["version_str"],
             **audit,
         })
+
+    @app.route("/api/cases/<case_id_str>/gene_exon_coverage", methods=["GET"])
+    def get_case_gene_exon_coverage(case_id_str: str):
+        gene = request.args.get("gene", "").strip()
+        if not gene:
+            return jsonify({"status": "error", "message": "gene query parameter is required."}), 400
+        conn = get_db_connection(app.config.get("DB_PATH"))
+        case_id = resolve_case_id(conn, case_id_str)
+        if not case_id:
+            conn.close()
+            return jsonify({"status": "error", "message": f"Case '{case_id_str}' not found."}), 404
+        from .clinical_analytics import compute_gene_exon_coverage
+        res = compute_gene_exon_coverage(case_id, gene, conn)
+        conn.close()
+        return jsonify({"status": "success", "case_id": case_id, **res})
+
+    # -------------------------------------------------------------
+    # Human Phenotype Ontology (HPO) Clinical Dictionary APIs
+    # -------------------------------------------------------------
+    @app.route("/api/hpo/stats", methods=["GET"])
+    def api_hpo_stats():
+        from .hpo_engine import get_hpo_stats
+        return jsonify({"status": "success", **get_hpo_stats()})
+
+    @app.route("/api/hpo/search", methods=["GET"])
+    def api_hpo_search():
+        from .hpo_engine import search_hpo_terms
+        q = request.args.get("q", "").strip()
+        try:
+            limit = max(1, min(100, int(request.args.get("limit", 25))))
+            offset = max(0, int(request.args.get("offset", 0)))
+        except ValueError:
+            limit, offset = 25, 0
+        res = search_hpo_terms(q, limit=limit, offset=offset)
+        return jsonify({"status": "success", **res})
+
+    @app.route("/api/hpo/terms/<hpo_id>", methods=["GET"])
+    def api_hpo_term_detail(hpo_id: str):
+        from .hpo_engine import get_hpo_term
+        term = get_hpo_term(hpo_id)
+        if not term:
+            return jsonify({"status": "error", "message": f"HPO term '{hpo_id}' not found."}), 404
+        return jsonify({"status": "success", "term": term})
+
+    @app.route("/api/hpo/resolve_genes", methods=["GET"])
+    def api_hpo_resolve_genes():
+        from .hpo_engine import resolve_genes_for_hpo_ids
+        raw = request.args.get("hpo_ids", "").strip()
+        ids = [x.strip() for x in raw.split(",") if x.strip()]
+        res = resolve_genes_for_hpo_ids(ids)
+        return jsonify({"status": "success", **res})
 
     # -------------------------------------------------------------
     # Long-Read Phasing & Compound Heterozygosity API

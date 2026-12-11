@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.6.0] - 2026-12-11
+
+### Added
+- **Human Phenotype Ontology (HPO) Multi-Select Filter & Clinical Dictionaries Tab**:
+  - Bundled the complete official JAX HPO phenotype-to-gene catalog (`12,013` HPO terms, `variant_explorer/data/hpo_dictionary.json.gz`) and built `variant_explorer/hpo_engine.py` with REST endpoints (`GET /api/hpo/stats`, `GET /api/hpo/search`, `GET /api/hpo/terms/<id>`, `GET /api/hpo/resolve_genes`).
+  - Added multi-select HPO autocomplete filter fields (with removable HPO chips) to **SNVs & Indels**, **Structural Variants**, and **DNA Methylation**, supporting union gene filtering across one or more selected HPO terms (including zero-truncation matching on broad HPO terms).
+  - Added a dedicated **Clinical Dictionaries** tab (`hpo-view`, `fa-book-medical`) in the left sidebar to search the entire HPO catalog by HPO ID, phenotype name, or gene symbol, inspect all associated genes, and jump straight to filtering SNVs, SVs, or 5mC.
+- **MANE Select / MANE Plus Clinical Exon-Level Coverage & Report Limitation Export**:
+  - Added `GET /api/cases/<id>/gene_exon_coverage?gene=<SYMBOL>` resolving MANE Select and MANE Plus Clinical transcript exon structures (cached locally from Ensembl GRCh38) and computing per-exon Mean Depth, Min Depth, `% >=15x / >=20x / >=30x`, and ISO 15189 status from `mosdepth` BED tracks.
+  - Added expandable gene rows in **Virtual Gene Panel Coverage & ISO 15189 Sensitivity Audit** showing an interactive exon structure SVG diagram (click any exon to jump to IGV), exon-by-exon coverage table, and **Add Limitation to Report** / **Export Panel Limitations to Report** buttons.
+
+### Fixed
+- **ONT Depth Coverage Track in Multi-Track Locus (IGV)**: Registered `mosdepth` `*.regions.bed.gz` as `coverage_bedgraph` in `epi2me_importer.py`, backfilled all existing EPI2ME cases, and added automatic fallback discovery in `GET /api/igv/config` (with `indexed: false` when unindexed so IGV.js streams the gzipped bedGraph cleanly).
+- **High-Resolution Clínic Barcelona / CDB Logo**: Re-rendered `clinic_cdb_logo.png` at crisp supersampled `1720×308` resolution (4× Retina DPI) for the header and clinical reports.
+
+---
+
 ## [1.5.1] - 2026-12-11
 
 ### Added

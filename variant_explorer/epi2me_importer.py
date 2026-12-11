@@ -74,9 +74,10 @@ def discover_epi2me_files(sample_dir: str) -> Dict[str, Any]:
     mod_h1_bw = _find_first_match(sample_dir, ["*.wf_mods.1-5mC.bw", "*.wf_mods.1.bw"])
     mod_h2_bw = _find_first_match(sample_dir, ["*.wf_mods.2-5mC.bw", "*.wf_mods.2.bw"])
 
-    # Alignments (CRAM or BAM)
+    # Alignments (CRAM or BAM) & Depth Coverage (mosdepth regions bedGraph)
     cram_path = _find_first_match(sample_dir, ["*.haplotagged.cram", "*.cram"])
     bam_path = _find_first_match(sample_dir, ["*.haplotagged.bam", "*.bam"])
+    coverage_bedgraph = _find_first_match(sample_dir, ["*.regions.bed.gz", "*.coverage.bedgraph.gz", "*.bedgraph.gz"])
 
     # Reference FASTA from params.json (for local CRAM decoding)
     ref_fasta = None
@@ -114,6 +115,7 @@ def discover_epi2me_files(sample_dir: str) -> Dict[str, Any]:
         "methylation_h2_bw": mod_h2_bw,
         "cram": cram_path,
         "bam": bam_path,
+        "coverage_bedgraph": coverage_bedgraph,
         "reference_fasta": ref_fasta,
     }
 
@@ -700,6 +702,7 @@ def import_epi2me_directory(
 
     _reg("cram", discovered["cram"], "WGS Phased Alignments (CRAM)", (".crai",))
     _reg("bam", discovered["bam"], "WGS Phased Alignments (BAM)", (".bai", ".csi"))
+    _reg("coverage_bedgraph", discovered.get("coverage_bedgraph"), "ONT Depth Coverage (mosdepth regions)", (".tbi", ".csi"))
     _reg("reference_fasta", discovered["reference_fasta"], "GRCh38 Reference FASTA (CRAM Decoding)", (".fai",))
     _reg("snv_vcf", snv_vcf_path, "SNV/Indel Whole Genome Callset (Clair3 + SnpEff)", (".tbi", ".csi"))
     if clinvar_snv_vcf and clinvar_snv_vcf != snv_vcf_path:

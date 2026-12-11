@@ -213,7 +213,7 @@ class TestApiEndpoints(unittest.TestCase):
     def test_methylation_zero_simulation_policy(self):
         """Test strict Zero-Simulation Policy for methylation visualization."""
         # 1. Fake gene must return 404 error rather than generating fabricated data
-        r_fake = self.client.get('/api/methylation/methylartist?case_id=1&gene=MUC444')
+        r_fake = self.client.get(f'/api/methylation/methylartist?case_id={self.case_id}&gene=MUC444')
         self.assertEqual(r_fake.status_code, 404)
         d_fake = json.loads(r_fake.data)
         self.assertEqual(d_fake['status'], 'error')
@@ -225,8 +225,8 @@ class TestApiEndpoints(unittest.TestCase):
         d_chr166 = json.loads(r_chr166.data)
         self.assertIn("Contig 'chr166' is invalid", d_chr166['message'])
 
-        # 3. Authentic gene in case 1 (MLH1) must return 200 SVG without fabricated exons
-        r_real = self.client.get('/api/methylation/methylartist?case_id=1&gene=MLH1')
+        # 3. Authentic gene in case (MLH1) must return 200 SVG without fabricated exons
+        r_real = self.client.get(f'/api/methylation/methylartist?case_id={self.case_id}&gene=MLH1')
         self.assertEqual(r_real.status_code, 200)
         svg_content = r_real.get_data(as_text=True)
         self.assertIn('<svg', svg_content)

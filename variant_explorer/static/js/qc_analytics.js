@@ -439,6 +439,161 @@ function renderMultiHitGenes(multiHit) {
   `;
 }
 
+window._lastPanelCoverageData = null;
+
+function exportCoverageLimitationToReport(titleLabel, limitationText, chrom, start, end) {
+  if (typeof addVariantToClinicalReport === 'function') {
+    addVariantToClinicalReport({
+      id: `cov-lim-${Date.now()}`,
+      type: 'COVERAGE_LIMITATION',
+      gene_symbol: titleLabel,
+      chrom: chrom || 'Panel-Wide',
+      pos: start || 0,
+      start: start || 0,
+      end: end || 0,
+      acmg_class: 'ISO 15189 Coverage Limitation',
+      hgvs_p: 'Sequencing Depth Limitation',
+      notes: limitationText,
+      clinical_significance: limitationText,
+    });
+  } else if (typeof showToast === 'function') {
+    showToast('Clinical Report module not ready.', 'warning');
+  }
+}
+
+function exportPanelCoverageLimitations() {
+  const d = window._lastPanelCoverageData;
+  if (!d || !d.genes || d.genes.length === 0) return;
+  const lowGenes = d.genes.filter((g) => g.qc_status.startsWith('Low'));
+  const borderGenes = d.genes.filter((g) => g.qc_status.startsWith('Borderline'));
+
+  const parts = [];
+  if (lowGenes.length > 0) {
+    parts.push(`Low Coverage (<15x, n=${lowGenes.length}): ` + lowGenes.map((g) => `${g.gene_symbol} (${g.mean_depth.toFixed(1)}x, ${g.pct_20x !== null ? g.pct_20x.toFixed(1) + '%' : '-'} >=20x)`).join(', '));
+  }
+  if (borderGenes.length > 0) {
+    parts.push(`Borderline (15-20x, n=${borderGenes.length}): ` + borderGenes.map((g) => `${g.gene_symbol} (${g.mean_depth.toFixed(1)}x)`).join(', '));
+  }
+  const limText = parts.length > 0
+    ? `ISO 15189 Panel Coverage Limitation (${d.panel_name} ${d.panel_version || ''}): ${parts.join(' | ')}. Analytical sensitivity for heterozygous SNVs/small indels in suboptimal regions may be reduced.`
+    : `ISO 15189 Panel Coverage Audit (${d.panel_name} ${d.panel_version || ''}): All ${d.genes.length} evaluated genes met >=20x clinical sequencing depth.`;
+
+  exportCoverageLimitationToReport(d.panel_name || 'Virtual Panel', limText, 'Panel-Wide', 0, 0);
+}
+
+async function toggleGeneExonCoverage(geneSymbol, btnEl) {
+  const rowId = `exonRow_${geneSymbol.replace(/[^a-zA-Z0-9_]/g, '_')}`;
+  const subRow = document.getElementById(rowId);
+  if (!subRow) return;
+
+  const isOpen = subRow.style.display !== 'none';
+  if (isOpen) {
+    subRow.style.display = 'none';
+    if (btnEl) btnEl.innerHTML = '<i class="fa-solid fa-chevron-right"></i>';
+    return;
+  }
+
+  subRow.style.display = 'table-row';
+  if (btnEl) btnEl.innerHTML = '<i class="fa-solid fa-chevron-down"></i>';
+
+  const contentCell = subRow.querySelector('.exon-detail-container');
+  if (!contentCell || contentCell.dataset.loaded === '1') return;
+
+  contentCell.innerHTML = `<div style="padding:0.75rem; color:#64748b; font-size:0.8rem;"><i class="fa-solid fa-spinner fa-spin"></i> Loading MANE Select / MANE Plus Clinical exon coverage for <strong>${escapeQcHtml(geneSymbol)}</strong>...</div>`;
+
+  try {
+    const res = await fetch(`/api/cases/${encodeURIComponent(AppState.activeCaseId)}/gene_exon_coverage?gene=${encodeURIComponent(geneSymbol)}`);
+    const data = await res.json();
+    if (!res.ok || !data.available || !data.transcripts || data.transcripts.length === 0) {
+      contentCell.innerHTML = `<div style="padding:0.65rem; color:#b45309; font-size:0.8rem;">${escapeQcHtml(data.message || 'Exon-level coverage unavailable for this gene.')}</div>`;
+      return;
+    }
+
+    contentCell.dataset.loaded = '1';
+    contentCell.innerHTML = data.transcripts.map((tr, tIdx) => {
+      const exons = tr.exons || [];
+      const txTitle = `${tr.mane_type}: ${tr.transcript_id}` + (tr.refseq_id ? ` (${tr.refseq_id})` : '');
+      const svgW = 760;
+      const svgH = 54;
+      const padX = 16;
+      const tStart = tr.start || (exons.length ? Math.min(...exons.map((e) => e.start)) : 0);
+      const tEnd = tr.end || (exons.length ? Math.max(...exons.map((e) => e.end)) : 1);
+      const span = Math.max(1, tEnd - tStart);
+      const xMap = (pos) => padX + ((pos - tStart) / span) * (svgW - padX * 2);
+
+      const exRects = exons.map((ex) => {
+        const x1 = xMap(ex.start);
+        const x2 = xMap(ex.end);
+        const w = Math.max(4, x2 - x1);
+        let fill = '#16a34a';
+        if (ex.qc_status.startsWith('Borderline')) fill = '#d97706';
+        else if (ex.qc_status.startsWith('Low')) fill = '#dc2626';
+        return `<rect x="${x1.toFixed(1)}" y="14" width="${w.toFixed(1)}" height="22" rx="1.5" fill="${fill}" stroke="#ffffff" stroke-width="0.6" style="cursor:pointer;" onclick="jumpToIgvLocus('${escapeQcHtml(data.chrom)}', ${Math.max(1, ex.start - 250)}, ${ex.end + 250}, '${escapeQcHtml(geneSymbol)} Exon ${ex.exon_number}')"><title>Exon ${ex.exon_number} (${ex.length} bp): ${ex.mean_depth}x mean, ${ex.pct_20x !== null ? ex.pct_20x + '%' : '-'} >=20x (${ex.qc_status})</title></rect>`;
+      }).join('');
+
+      const limEncoded = encodeURIComponent(tr.limitation_text || '');
+      return `
+        <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:6px; padding:0.75rem; margin-bottom:${tIdx < data.transcripts.length - 1 ? '0.6rem' : '0'};">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.45rem;">
+            <div>
+              <span class="badge" style="background:#dbeafe; color:#1d4ed8; border:1px solid #93c5fd; font-size:0.72rem;">${escapeQcHtml(txTitle)}</span>
+              <span style="font-size:0.74rem; color:#475569; margin-left:0.4rem;">${exons.length} exons · Strand: ${data.strand === -1 ? '− (3\'←5\')' : '+ (5\'→3\')'} · Pass: <strong>${tr.summary.pass_20x}</strong>, Borderline: <strong>${tr.summary.borderline}</strong>, Low: <strong style="color:#dc2626;">${tr.summary.low}</strong></span>
+            </div>
+            <button type="button" class="btn btn-secondary" style="padding:0.2rem 0.55rem; font-size:0.74rem; color:#0b2545;"
+                    onclick="exportCoverageLimitationToReport('${escapeQcHtml(geneSymbol)} (${escapeQcHtml(tr.mane_type)})', decodeURIComponent('${limEncoded}'), '${escapeQcHtml(data.chrom)}', ${tStart}, ${tEnd})">
+              <i class="fa-solid fa-file-medical"></i> Add Limitation to Report
+            </button>
+          </div>
+          <svg viewBox="0 0 ${svgW} ${svgH}" style="width:100%; height:auto; display:block; background:#ffffff; border:1px solid #e2e8f0; border-radius:4px; margin-bottom:0.5rem;">
+            <line x1="${padX}" y1="25" x2="${svgW - padX}" y2="25" stroke="#94a3b8" stroke-width="1.5"/>
+            ${exRects}
+            <text x="${padX}" y="49" font-size="9" fill="#64748b">${escapeQcHtml(data.chrom)}:${tStart.toLocaleString()}</text>
+            <text x="${svgW / 2}" y="49" text-anchor="middle" font-size="9" fill="#475569">Click any exon to inspect in IGV (Green &ge;20x · Amber 15–20x · Red &lt;15x)</text>
+            <text x="${svgW - padX}" y="49" text-anchor="end" font-size="9" fill="#64748b">${tEnd.toLocaleString()}</text>
+          </svg>
+          <div style="max-height:190px; overflow-y:auto;">
+            <table class="clinic-table" style="font-size:0.76rem; margin:0;">
+              <thead>
+                <tr>
+                  <th>Exon</th>
+                  <th>Coordinates (GRCh38)</th>
+                  <th>Length</th>
+                  <th>Mean Depth</th>
+                  <th>Min Depth</th>
+                  <th>%&ge;20x</th>
+                  <th>Status</th>
+                  <th>IGV</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${exons.map((ex) => {
+                  let est = 'background:#dcfce7; color:#166534;';
+                  if (ex.qc_status.startsWith('Borderline')) est = 'background:#fef3c7; color:#92400e;';
+                  else if (ex.qc_status.startsWith('Low')) est = 'background:#fee2e2; color:#991b1b;';
+                  return `
+                    <tr>
+                      <td><strong>Exon ${ex.exon_number}</strong></td>
+                      <td style="font-family:monospace; color:#475569;">${escapeQcHtml(data.chrom)}:${ex.start.toLocaleString()}-${ex.end.toLocaleString()}</td>
+                      <td>${ex.length} bp</td>
+                      <td><strong>${ex.mean_depth.toFixed(1)}x</strong></td>
+                      <td>${ex.min_depth.toFixed(1)}x</td>
+                      <td>${ex.pct_20x !== null ? ex.pct_20x.toFixed(1) + '%' : '-'}</td>
+                      <td><span class="badge" style="${est} font-size:0.68rem;">${escapeQcHtml(ex.qc_status)}</span></td>
+                      <td><button type="button" class="btn btn-secondary" style="padding:0.12rem 0.35rem; font-size:0.68rem;" onclick="jumpToIgvLocus('${escapeQcHtml(data.chrom)}', ${Math.max(1, ex.start - 250)}, ${ex.end + 250}, '${escapeQcHtml(geneSymbol)} Exon ${ex.exon_number}')"><i class="fa-solid fa-eye"></i></button></td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }).join('');
+  } catch (err) {
+    contentCell.innerHTML = `<div style="padding:0.65rem; color:#dc2626; font-size:0.8rem;">Error loading exon coverage: ${escapeQcHtml(err.message)}</div>`;
+  }
+}
+
 async function loadPanelCoverageAudit() {
   if (!AppState.activeCaseId) {
     if (typeof showToast === 'function') showToast('Please select an active case first.', 'warning');
@@ -473,6 +628,7 @@ async function loadPanelCoverageAudit() {
       return;
     }
 
+    window._lastPanelCoverageData = data;
     const s = data.summary || {};
     if (summaryEl) {
       summaryEl.style.display = 'flex';
@@ -481,6 +637,9 @@ async function loadPanelCoverageAudit() {
         <span class="badge" style="background:#dcfce7; color:#166534; border:1px solid #86efac;"><i class="fa-solid fa-circle-check"></i> Pass (&ge;20x): <strong>${s.pass_20x || 0}</strong></span>
         <span class="badge" style="background:#fef3c7; color:#92400e; border:1px solid #fcd34d;"><i class="fa-solid fa-triangle-exclamation"></i> Borderline (15–20x): <strong>${s.borderline || 0}</strong></span>
         <span class="badge" style="background:#fee2e2; color:#991b1b; border:1px solid #fca5a5;"><i class="fa-solid fa-circle-xmark"></i> Low (&lt;15x): <strong>${s.low || 0}</strong></span>
+        <button type="button" class="btn btn-secondary" style="margin-left:auto; padding:0.2rem 0.6rem; font-size:0.75rem;" onclick="exportPanelCoverageLimitations()">
+          <i class="fa-solid fa-file-medical"></i> Export Panel Limitations to Report
+        </button>
       `;
     }
 
@@ -494,6 +653,7 @@ async function loadPanelCoverageAudit() {
       <table class="clinic-table" style="font-size: 0.82rem;">
         <thead>
           <tr>
+            <th style="width: 34px;"></th>
             <th>Gene</th>
             <th>Coordinates (GRCh38)</th>
             <th>Mean Depth</th>
@@ -510,8 +670,15 @@ async function loadPanelCoverageAudit() {
             let stStyle = 'background:#dcfce7; color:#166534; border:1px solid #86efac;';
             if (g.qc_status.startsWith('Borderline')) stStyle = 'background:#fef3c7; color:#92400e; border:1px solid #fcd34d;';
             else if (g.qc_status.startsWith('Low')) stStyle = 'background:#fee2e2; color:#991b1b; border:1px solid #fca5a5;';
+            const rowId = `exonRow_${g.gene_symbol.replace(/[^a-zA-Z0-9_]/g, '_')}`;
             return `
               <tr>
+                <td>
+                  <button type="button" class="btn btn-secondary" style="padding:0.12rem 0.35rem; font-size:0.7rem;" title="Expand MANE Select / Plus Clinical exon-level coverage"
+                          onclick="toggleGeneExonCoverage('${escapeQcHtml(g.gene_symbol)}', this)">
+                    <i class="fa-solid fa-chevron-right"></i>
+                  </button>
+                </td>
                 <td><strong>${escapeQcHtml(g.gene_symbol)}</strong></td>
                 <td style="font-family:monospace; font-size:0.75rem; color:#475569;">${escapeQcHtml(g.chrom)}:${Number(g.start).toLocaleString()}-${Number(g.end).toLocaleString()}</td>
                 <td><strong>${g.mean_depth.toFixed(1)}x</strong></td>
@@ -526,6 +693,9 @@ async function loadPanelCoverageAudit() {
                     <i class="fa-solid fa-eye"></i>
                   </button>
                 </td>
+              </tr>
+              <tr id="${rowId}" style="display:none; background:#ffffff;">
+                <td colspan="10" class="exon-detail-container" style="padding:0.5rem 0.75rem;"></td>
               </tr>
             `;
           }).join('')}
@@ -591,3 +761,6 @@ window.loadQcAnalytics = loadQcAnalytics;
 window.loadPanelCoverageAudit = loadPanelCoverageAudit;
 window.jumpToIgvLocus = jumpToIgvLocus;
 window.selectYieldDepthMetric = selectYieldDepthMetric;
+window.toggleGeneExonCoverage = toggleGeneExonCoverage;
+window.exportPanelCoverageLimitations = exportPanelCoverageLimitations;
+window.exportCoverageLimitationToReport = exportCoverageLimitationToReport;

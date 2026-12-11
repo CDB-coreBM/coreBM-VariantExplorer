@@ -40,6 +40,8 @@ async function loadSnvVariants(resetPage = false) {
     phased_only: phasedOnly,
   });
   if (panel) params.append('panel_id', panel);
+  const hpoIds = typeof getSelectedHpoIds === 'function' ? getSelectedHpoIds('snv') : [];
+  if (hpoIds.length > 0) params.append('hpo_ids', hpoIds.join(','));
 
   const requestedCaseId = AppState.activeCaseId;
   const tbody = document.getElementById('snvTableBody');
@@ -504,6 +506,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (document.getElementById('snvMinVafFilter')) document.getElementById('snvMinVafFilter').value = '';
       if (document.getElementById('snvMinDpFilter')) document.getElementById('snvMinDpFilter').value = '';
       if (document.getElementById('snvPhasedOnlyFilter')) document.getElementById('snvPhasedOnlyFilter').checked = false;
+      if (typeof clearHpoSelection === 'function') clearHpoSelection('snv', false);
       loadSnvVariants(true);
     });
   }

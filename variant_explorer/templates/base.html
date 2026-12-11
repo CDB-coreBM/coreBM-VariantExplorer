@@ -81,6 +81,10 @@
           <i class="fa-solid fa-file-medical sidebar-icon"></i>
           <span class="sidebar-label">Clinical Report</span>
         </li>
+        <li class="sidebar-item" data-view="hpo-view" data-tooltip="Clinical Dictionaries (HPO)" title="Clinical Dictionaries (HPO)">
+          <i class="fa-solid fa-book-medical sidebar-icon"></i>
+          <span class="sidebar-label">Clinical Dictionaries</span>
+        </li>
       </ul>
 
       <div class="sidebar-footer">
@@ -91,7 +95,7 @@
         <div class="sidebar-footer-info">
           <div><strong>Hospital Clínic de Barcelona</strong></div>
           <div style="color: #64748b;">Centre de Diagnòstic Biomèdic (CDB)</div>
-          <div style="color: #00a896; margin-top: 0.25rem;">v1.5.1-PROD (ONT R10.4.1)</div>
+          <div style="color: #00a896; margin-top: 0.25rem;">v1.6.0-PROD (ONT R10.4.1)</div>
         </div>
       </div>
     </nav>
@@ -150,6 +154,7 @@
   <script src="{{ url_for('static', filename='js/locus_track.js') }}"></script>
   <script src="{{ url_for('static', filename='js/report_builder.js') }}"></script>
   <script src="{{ url_for('static', filename='js/panel_manager.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/hpo_dictionary.js') }}"></script>
   {% block scripts_extra %}{% endblock %}
 </body>
 </html>

@@ -91,6 +91,8 @@ async function loadSvVariants(resetPage = false) {
     min_support: minSupport,
   });
   if (panel) params.append('panel_id', panel);
+  const hpoIds = typeof getSelectedHpoIds === 'function' ? getSelectedHpoIds('sv') : [];
+  if (hpoIds.length > 0) params.append('hpo_ids', hpoIds.join(','));
 
   const tbody = document.getElementById('svTableBody');
   if (tbody) {
@@ -411,6 +413,7 @@ document.addEventListener('DOMContentLoaded', () => {
       if (document.getElementById('svMinLenFilter')) document.getElementById('svMinLenFilter').value = '';
       if (document.getElementById('svMaxLenFilter')) document.getElementById('svMaxLenFilter').value = '';
       if (document.getElementById('svMinSupportFilter')) document.getElementById('svMinSupportFilter').value = '';
+      if (typeof clearHpoSelection === 'function') clearHpoSelection('sv', false);
       loadSvVariants(true);
     });
   }
