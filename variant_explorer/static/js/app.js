@@ -11,6 +11,12 @@ const AppState = {
   caseTotals: { snv: 0, sv: 0, meth: 0, repeats: 0 },
 };
 
+function formatCompactBadgeCount(n) {
+  const num = Number(n || 0);
+  if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M`;
+  return num.toLocaleString();
+}
+
 window.updateSidebarBadgeCount = function(category, filteredCount, isFiltered = false) {
   const map = {
     snv: 'badgeSnvCount',
@@ -24,12 +30,12 @@ window.updateSidebarBadgeCount = function(category, filteredCount, isFiltered = 
   const fNum = Number(filteredCount || 0);
   if (isFiltered && total > 0) {
     el.classList.add('is-filtered');
-    el.innerHTML = `<span class="badge-num">${fNum.toLocaleString()}</span><span class="badge-sep">/</span><span class="badge-den">${total.toLocaleString()}</span>`;
+    el.innerHTML = `<span class="badge-num">${formatCompactBadgeCount(fNum)}</span><span class="badge-sep">/</span><span class="badge-den">${formatCompactBadgeCount(total)}</span>`;
     el.title = `Showing ${fNum.toLocaleString()} filtered of ${total.toLocaleString()} total`;
   } else {
     el.classList.remove('is-filtered');
     const val = (filteredCount !== null && filteredCount !== undefined) ? fNum : total;
-    el.textContent = val.toLocaleString();
+    el.textContent = formatCompactBadgeCount(val);
     el.title = `${val.toLocaleString()} total`;
   }
 };
@@ -224,7 +230,7 @@ function updateHeaderBadges(caseData) {
   const bRepeats = document.getElementById('badgeRepeatsCount');
   const totalSnv = snvM.total_snv || 0;
   const totalSv = svM.total_sv || 0;
-  const totalMeth = methM.total_regions || 0;
+  const totalMeth = methM.genome_wide_total || methM.total_regions || 0;
   const repM = caseData.repeats_metrics || {};
   const totalRepeats = (repM.total_repeats !== undefined && repM.total_repeats !== null) ? repM.total_repeats : 0;
 
@@ -236,20 +242,32 @@ function updateHeaderBadges(caseData) {
   };
 
   if (bSnv) {
-    bSnv.textContent = totalSnv.toLocaleString();
+    bSnv.classList.remove('is-filtered');
+    bSnv.textContent = formatCompactBadgeCount(totalSnv);
+    bSnv.title = `${totalSnv.toLocaleString()} total small variants`;
     if (c.case_id === 'HG002-GIAB-ONT-R10') {
       bSnv.title = '27,939 GIAB CMRG Medical Gene calls + 3,923,548 WGS Truth Set Small Variants';
     }
   }
   if (bSv) {
-    bSv.textContent = totalSv.toLocaleString();
+    bSv.classList.remove('is-filtered');
+    bSv.textContent = formatCompactBadgeCount(totalSv);
+    bSv.title = `${totalSv.toLocaleString()} total structural variants`;
     if (c.case_id === 'HG002-GIAB-ONT-R10') {
       bSv.title = '250 GIAB CMRG Medical Gene SVs + 74,012 WGS Tier 1 SVs';
     }
   }
-  if (bMeth) bMeth.textContent = totalMeth.toLocaleString();
+  if (bMeth) {
+    bMeth.classList.remove('is-filtered');
+    bMeth.textContent = formatCompactBadgeCount(totalMeth);
+    bMeth.title = methM.genome_wide_total
+      ? `${totalMeth.toLocaleString()} evaluated genome-wide 5mC CpG loci`
+      : `${totalMeth.toLocaleString()} methylation regions`;
+  }
   if (bRepeats) {
-    bRepeats.textContent = totalRepeats.toLocaleString();
+    bRepeats.classList.remove('is-filtered');
+    bRepeats.textContent = formatCompactBadgeCount(totalRepeats);
+    bRepeats.title = `${totalRepeats.toLocaleString()} evaluated repeat loci`;
   }
 
   const sSample = document.getElementById('snvSummarySample');

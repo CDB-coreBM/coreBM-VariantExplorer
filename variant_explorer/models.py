@@ -273,6 +273,22 @@ def init_db(db_path: Optional[str] = None):
     """)
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_sample_files_case_type ON sample_files(case_id, file_type);")
 
+    # 8. Genome-Wide 5mC Methylation Summary Cache (per case)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS methylation_genome_summary (
+            case_id INTEGER PRIMARY KEY,
+            total_loci INTEGER DEFAULT 0,
+            hyper_count INTEGER DEFAULT 0,
+            intermediate_count INTEGER DEFAULT 0,
+            low_count INTEGER DEFAULT 0,
+            asm_count INTEGER DEFAULT 0,
+            global_mean_5mc REAL DEFAULT 0.0,
+            summary_scope TEXT DEFAULT 'genome_wide_cpg',
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY (case_id) REFERENCES cases(id) ON DELETE CASCADE
+        )
+    """)
+
     # Indexes for sub-second filtering across millions of records
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_snv_case_pos ON variants_snv (case_id, chrom, pos)")
     cursor.execute("CREATE INDEX IF NOT EXISTS idx_snv_case_gene ON variants_snv (case_id, gene_symbol)")

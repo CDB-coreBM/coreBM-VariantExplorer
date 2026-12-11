@@ -202,7 +202,7 @@ def get_case_summary(case_id: int, db_conn: Optional[sqlite3.Connection] = None)
     """, (case_id,))
     sv_stats = dict(cursor.fetchone())
 
-    # Methylation Stats
+    # Methylation Stats (prefer genome-wide summary if computed)
     cursor.execute("""
         SELECT 
             COUNT(*) as total_regions,
@@ -212,6 +212,20 @@ def get_case_summary(case_id: int, db_conn: Optional[sqlite3.Connection] = None)
         FROM methylation_regions WHERE case_id = ?
     """, (case_id,))
     meth_stats = dict(cursor.fetchone())
+    try:
+        cursor.execute("SELECT * FROM methylation_genome_summary WHERE case_id = ?", (case_id,))
+        gw_row = cursor.fetchone()
+        if gw_row and gw_row["total_loci"]:
+            gw = dict(gw_row)
+            meth_stats["genome_wide_total"] = gw["total_loci"]
+            meth_stats["genome_wide_hyper"] = gw["hyper_count"]
+            meth_stats["genome_wide_intermediate"] = gw["intermediate_count"]
+            meth_stats["genome_wide_low"] = gw["low_count"]
+            meth_stats["genome_wide_asm"] = gw["asm_count"]
+            meth_stats["genome_wide_mean_5mc"] = gw["global_mean_5mc"]
+            meth_stats["summary_scope"] = gw.get("summary_scope", "genome_wide_cpg")
+    except Exception:
+        pass
 
     # Tandem Repeats Stats
     cursor.execute("""

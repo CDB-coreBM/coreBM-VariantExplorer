@@ -63,50 +63,64 @@ async function loadMethylationRegions() {
     const result = await res.json();
     if (AppState.activeCaseId !== requestedCaseId) return;
     methData = result.regions || result.methylation_regions || [];
-
-    // Always update top summary stats (Hypermethylated / Intermediate / Low / ASM / Global Mean)
-    updateMethStats(methData);
-    const methTotalEl = document.getElementById('methSummaryTotal');
-    if (methTotalEl) methTotalEl.textContent = methData.length.toLocaleString();
+    const gw = result.genome_summary || null;
 
     const scopeEl = document.getElementById('methGenomeScopeLabel');
     if (scopeEl) {
-      scopeEl.textContent = result.has_live_bedmethyl
-        ? 'Whole-Genome modkit 5mC (Live Tabix Indexed)'
-        : 'Ingested Clinical Methylation Regions';
+      scopeEl.textContent = gw
+        ? `Whole-Genome modkit 5mC (${Number(gw.total_loci).toLocaleString()} CpGs)`
+        : (result.has_live_bedmethyl ? 'Whole-Genome modkit 5mC (Live Tabix Indexed)' : 'Ingested Clinical Methylation Regions');
     }
 
     const hasExplicitSelection = Boolean(panelId || gene || target || minPercent || asmOnly === 'true' || methShowCuratedSentinel);
-    if (typeof window.updateSidebarBadgeCount === 'function') {
-      if (result.evaluation_mode === 'virtual_panel' || result.evaluation_mode === 'live_multi_query' || result.evaluation_mode === 'live_gene') {
-        window.updateSidebarBadgeCount('meth', methData.length, false);
-      } else {
-        window.updateSidebarBadgeCount('meth', methData.length, Boolean(minPercent || asmOnly === 'true' || target || gene));
-      }
-    }
+    const methTotalEl = document.getElementById('methSummaryTotal');
 
-    // By default (before user selects a Virtual Gene Panel, gene list, or region), prompt the user instead of dumping 16 curated rows
+    // Before the user selects a panel, gene list, or genomic interval:
+    // 1. Show the TRUE genome-wide 5mC classification summary (all Hyper/Intermediate/Low/ASM across the genome)
+    // 2. Show the clean prompt card in the table (never auto-dumping the 16 curated sentinel rows)
     if (!hasExplicitSelection) {
+      if (gw) {
+        updateMethStatsFromGenomeSummary(gw);
+        if (methTotalEl) methTotalEl.textContent = `${Number(gw.total_loci).toLocaleString()} CpGs`;
+        if (typeof window.updateSidebarBadgeCount === 'function') {
+          window.updateSidebarBadgeCount('meth', gw.total_loci, false);
+        }
+      } else {
+        updateMethStats(methData);
+        if (methTotalEl) methTotalEl.textContent = methData.length.toLocaleString();
+        if (typeof window.updateSidebarBadgeCount === 'function') {
+          window.updateSidebarBadgeCount('meth', methData.length, false);
+        }
+      }
+
       if (tbody) {
+        const totalLabel = gw
+          ? `<strong>${Number(gw.total_loci).toLocaleString()}</strong> genome-wide 5mC CpG sites (Mean 5mC: <strong>${Number(gw.global_mean_5mc).toFixed(1)}%</strong>)`
+          : `<strong>${methData.length.toLocaleString()}</strong> methylation regions`;
         tbody.innerHTML = `
           <tr>
-            <td colspan="9" style="text-align: center; padding: 2.75rem 1.5rem; color: #334155; background: #f8fafc;">
-              <i class="fa-solid fa-sliders" style="font-size: 2rem; color: #0284c7; margin-bottom: 0.75rem; display: block;"></i>
-              <div style="font-size: 1rem; font-weight: 700; color: #0b2545; margin-bottom: 0.4rem;">
-                Select a Virtual Gene Panel, Gene List, or Genomic Region to Evaluate 5mC Methylation
+            <td colspan="9" style="text-align: center; padding: 3rem 1.5rem; color: #334155; background: #f8fafc;">
+              <i class="fa-solid fa-sliders" style="font-size: 2.1rem; color: #0284c7; margin-bottom: 0.75rem; display: block;"></i>
+              <div style="font-size: 1.05rem; font-weight: 700; color: #0b2545; margin-bottom: 0.45rem;">
+                Select a Virtual Gene Panel, Gene List, or Genomic Region
               </div>
-              <p style="font-size: 0.84rem; color: #475569; max-width: 640px; margin: 0 auto 1rem auto; line-height: 1.5;">
-                The summary banner above reflects the <strong>${methData.length}</strong> pre-screened sentinel clinical loci for this sample.
-                Choose a <strong>Virtual Gene Panel</strong>, enter one or more genes (e.g. <code>BRCA1, BRCA2, PALB2</code>), or specify a region (<code>chr17:7668000-7688000</code>) above to query the whole-genome <code>modkit</code> 5mC dataset live.
+              <p style="font-size: 0.85rem; color: #475569; max-width: 660px; margin: 0 auto 1.15rem auto; line-height: 1.55;">
+                The summary banner above shows the genome-wide 5mC classification across ${totalLabel}.
+                Choose a <strong>Virtual Gene Panel</strong>, enter one or more genes (e.g. <code>BRCA1, BRCA2, PALB2</code>), or specify a genomic interval (<code>chr17:7668000-7688000</code>) above to evaluate and narrow the table to those loci.
               </p>
               <button type="button" class="btn btn-secondary" onclick="loadCuratedSentinelMethylation()">
-                <i class="fa-solid fa-list"></i> Show ${methData.length} Pre-Screened Sentinel Clinical Loci
+                <i class="fa-solid fa-star"></i> Load ${methData.length} Curated Clinical Sentinel Loci (Optional)
               </button>
             </td>
           </tr>
         `;
       }
     } else {
+      updateMethStats(methData);
+      if (methTotalEl) methTotalEl.textContent = `${methData.length.toLocaleString()} loci`;
+      if (typeof window.updateSidebarBadgeCount === 'function') {
+        window.updateSidebarBadgeCount('meth', methData.length, true);
+      }
       renderMethTable(methData);
     }
 
@@ -357,6 +371,24 @@ function zoomMethylartist(factor) {
   sInput.value = Math.max(1, Math.round(mid - newSpan / 2));
   eInput.value = Math.round(mid + newSpan / 2);
   loadMethylartistPlot();
+}
+
+function updateMethStatsFromGenomeSummary(gw) {
+  if (!gw) return;
+  const pHyper = document.getElementById('pillHypermethylated');
+  const pInter = document.getElementById('pillIntermediateMeth');
+  const pAsm = document.getElementById('pillAsmCount');
+  const pNorm = document.getElementById('pillNormalMeth');
+  const gMean = document.getElementById('methSummaryGlobalMean');
+  if (pHyper) pHyper.textContent = Number(gw.hyper_count || 0).toLocaleString();
+  if (pInter) pInter.textContent = Number(gw.intermediate_count || 0).toLocaleString();
+  if (pNorm) pNorm.textContent = Number(gw.low_count || 0).toLocaleString();
+  if (pAsm) pAsm.textContent = Number(gw.asm_count || 0).toLocaleString();
+  if (gMean) {
+    gMean.textContent = gw.global_mean_5mc !== null && gw.global_mean_5mc !== undefined
+      ? `${Number(gw.global_mean_5mc).toFixed(1)}%`
+      : '-';
+  }
 }
 
 function updateMethStats(regions) {

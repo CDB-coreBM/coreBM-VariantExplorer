@@ -15,6 +15,8 @@ import glob
 import gzip
 import json
 import os
+import shutil
+import subprocess
 from typing import Dict, Any, List, Optional, Tuple
 import pysam
 
@@ -233,6 +235,134 @@ def _tabix_fetch_5mc(tb: pysam.TabixFile, chrom: str, start: int, end: int) -> L
             other_calls.append((pos, cov, pct))
 
     return m_calls if m_calls else other_calls
+
+
+def compute_genome_methylation_summary(
+    bedmethyl_path: str,
+    case_id: int,
+    db_conn=None,
+    asm_count_override: Optional[int] = None,
+) -> Optional[Dict[str, Any]]:
+    """
+    Computes an authentic genome-wide 5mC summary across all valid CpG sites ('m' code)
+    in a modkit bedMethyl (.bedmethyl.gz or .bedmethyl) file and persists it to
+    `methylation_genome_summary`.
+    """
+    if not bedmethyl_path or not os.path.isfile(bedmethyl_path):
+        return None
+
+    total_loci = 0
+    hyper_count = 0
+    intermediate_count = 0
+    low_count = 0
+    global_mean = 0.0
+
+    # Fast streaming via pigz/gzip + awk when available (handles 600MB+ WGS bedMethyl rapidly)
+    awk_bin = shutil.which("awk")
+    decomp_bin = shutil.which("pigz") or shutil.which("gzip")
+    used_fast_path = False
+
+    if awk_bin and (not bedmethyl_path.endswith(".gz") or decomp_bin):
+        try:
+            awk_prog = (
+                '$4=="m" && $10>0 {n++; s+=$11; if($11>=60) hi++; else if($11>=20) mid++; else lo++} '
+                'END {printf "%d\\t%.2f\\t%d\\t%d\\t%d\\n", n, (n>0?s/n:0), hi, mid, lo}'
+            )
+            if bedmethyl_path.endswith(".gz"):
+                p1 = subprocess.Popen([decomp_bin, "-dc", bedmethyl_path], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+                p2 = subprocess.Popen([awk_bin, "-F", "\t", awk_prog], stdin=p1.stdout, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+                if p1.stdout:
+                    p1.stdout.close()
+                out, _ = p2.communicate(timeout=180)
+                p1.wait(timeout=10)
+            else:
+                out = subprocess.check_output([awk_bin, "-F", "\t", awk_prog, bedmethyl_path], text=True, timeout=180)
+            parts = out.strip().split("\t")
+            if len(parts) == 5 and int(parts[0]) > 0:
+                total_loci = int(parts[0])
+                global_mean = round(float(parts[1]), 1)
+                hyper_count = int(parts[2])
+                intermediate_count = int(parts[3])
+                low_count = int(parts[4])
+                used_fast_path = True
+        except Exception:
+            used_fast_path = False
+
+    if not used_fast_path:
+        pct_sum = 0.0
+        opener = gzip.open if bedmethyl_path.endswith(".gz") else open
+        with opener(bedmethyl_path, "rt", encoding="utf-8", errors="ignore") as f:
+            for line in f:
+                if not line or line.startswith("#") or line.startswith("track"):
+                    continue
+                cols = line.split("\t")
+                if len(cols) <= 10:
+                    continue
+                mod_code = cols[3].strip().lower()
+                if mod_code not in ("m", "5mc"):
+                    continue
+                try:
+                    cov = int(cols[9])
+                    pct = float(cols[10])
+                except ValueError:
+                    continue
+                if cov <= 0:
+                    continue
+                total_loci += 1
+                pct_sum += pct
+                if pct >= 60.0:
+                    hyper_count += 1
+                elif pct >= 20.0:
+                    intermediate_count += 1
+                else:
+                    low_count += 1
+        global_mean = round(pct_sum / total_loci, 1) if total_loci > 0 else 0.0
+
+    if total_loci == 0:
+        return None
+
+    close_conn = False
+    if db_conn is None:
+        db_conn = get_db_connection()
+        close_conn = True
+
+    cursor = db_conn.cursor()
+    if asm_count_override is not None:
+        asm_count = int(asm_count_override)
+    else:
+        cursor.execute("SELECT COUNT(*) FROM methylation_regions WHERE case_id = ? AND is_asm = 1", (case_id,))
+        row = cursor.fetchone()
+        asm_count = int(row[0]) if row else 0
+
+    cursor.execute("""
+        INSERT INTO methylation_genome_summary (
+            case_id, total_loci, hyper_count, intermediate_count, low_count,
+            asm_count, global_mean_5mc, summary_scope, updated_at
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, 'genome_wide_cpg', CURRENT_TIMESTAMP)
+        ON CONFLICT(case_id) DO UPDATE SET
+            total_loci = excluded.total_loci,
+            hyper_count = excluded.hyper_count,
+            intermediate_count = excluded.intermediate_count,
+            low_count = excluded.low_count,
+            asm_count = excluded.asm_count,
+            global_mean_5mc = excluded.global_mean_5mc,
+            summary_scope = excluded.summary_scope,
+            updated_at = CURRENT_TIMESTAMP
+    """, (case_id, total_loci, hyper_count, intermediate_count, low_count, asm_count, global_mean))
+    db_conn.commit()
+    if close_conn:
+        db_conn.close()
+
+    return {
+        "case_id": case_id,
+        "total_loci": total_loci,
+        "hyper_count": hyper_count,
+        "intermediate_count": intermediate_count,
+        "low_count": low_count,
+        "asm_count": asm_count,
+        "global_mean_5mc": global_mean,
+        "summary_scope": "genome_wide_cpg",
+    }
 
 
 def import_epi2me_directory(
@@ -523,6 +653,10 @@ def import_epi2me_directory(
                 print(f"Ingested {len(meth_records)} targeted clinical 5mC methylation loci.")
         except Exception as e:
             print(f"Warning: Tabix methylation processing error: {e}")
+
+    if mod_bed_path and os.path.isfile(mod_bed_path):
+        print(f"Computing genome-wide 5mC summary from {os.path.basename(mod_bed_path)}...")
+        compute_genome_methylation_summary(mod_bed_path, case_id, db_conn=conn)
 
     # 7. Register Available Sample Files in File Registry
     def _reg(ftype: str, fpath: Optional[str], desc: str, idx_exts: Tuple[str, ...] = (".tbi",)):

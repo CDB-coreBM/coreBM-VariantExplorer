@@ -940,6 +940,16 @@ def create_app(db_path: Optional[str] = None) -> Flask:
 
         rows.sort(key=lambda r: float(r.get("percent_modified") or 0.0), reverse=True)
         has_live_bedmethyl = _resolve_bed_paths()[0] is not None
+
+        genome_summary = None
+        try:
+            cursor.execute("SELECT * FROM methylation_genome_summary WHERE case_id = ?", (case_id,))
+            gw_row = cursor.fetchone()
+            if gw_row and gw_row["total_loci"]:
+                genome_summary = dict(gw_row)
+        except Exception:
+            genome_summary = None
+
         conn.close()
 
         return jsonify({
@@ -948,6 +958,7 @@ def create_app(db_path: Optional[str] = None) -> Flask:
             "total_records": len(rows),
             "evaluation_mode": evaluation_mode,
             "has_live_bedmethyl": has_live_bedmethyl,
+            "genome_summary": genome_summary,
             "regions": rows
         })
 
