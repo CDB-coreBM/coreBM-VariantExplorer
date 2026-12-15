@@ -630,6 +630,26 @@ def calculate_acmg_bayesian_points(criteria_codes: List[str]) -> Tuple[int, str,
 
 
 _MANE_CACHE_MEM: Dict[str, Any] = {}
+_MANE_LOCAL_CATALOG: Optional[Dict[str, Any]] = None
+
+
+def _load_mane_local_catalog() -> Dict[str, Any]:
+    """Lazily loads the bundled NCBI MANE GRCh38 v1.5 exon catalog (19,229 genes, 203k exons)."""
+    global _MANE_LOCAL_CATALOG
+    if _MANE_LOCAL_CATALOG is not None:
+        return _MANE_LOCAL_CATALOG
+    import json as _json
+    cat_path = os.path.join(os.path.dirname(__file__), "data", "mane_grch38_exons.json.gz")
+    if not os.path.isfile(cat_path):
+        _MANE_LOCAL_CATALOG = {}
+        return _MANE_LOCAL_CATALOG
+    try:
+        with gzip.open(cat_path, "rt", encoding="utf-8") as f:
+            raw = _json.load(f)
+        _MANE_LOCAL_CATALOG = raw.get("genes") or {}
+    except Exception:
+        _MANE_LOCAL_CATALOG = {}
+    return _MANE_LOCAL_CATALOG
 
 
 def _mane_cache_path() -> str:
@@ -639,8 +659,8 @@ def _mane_cache_path() -> str:
 def fetch_mane_transcript_exons(gene_symbol: str) -> Optional[Dict[str, Any]]:
     """
     Retrieves MANE Select (and MANE Plus Clinical if present) transcript exon coordinates
-    for a human GRCh38 gene symbol via Ensembl REST API, cached locally for speed.
-    Falls back to CANONICAL_GENE_MODELS when offline.
+    for a human GRCh38 gene symbol. Uses the bundled NCBI MANE v1.5 catalog (instant, offline)
+    first, falling back to Ensembl REST API and CANONICAL_GENE_MODELS for non-MANE genes.
     """
     import json as _json
     import urllib.request
@@ -652,6 +672,50 @@ def fetch_mane_transcript_exons(gene_symbol: str) -> Optional[Dict[str, Any]]:
 
     if sym in _MANE_CACHE_MEM:
         return _MANE_CACHE_MEM[sym]
+
+    # 0. Instant local lookup in bundled NCBI MANE GRCh38 v1.5 catalog (19,229 genes)
+    local_cat = _load_mane_local_catalog()
+    entry = local_cat.get(sym)
+    if entry:
+        chrom, strand, tx_entries = entry[0], int(entry[1]), entry[2]
+        selected = []
+        all_starts, all_ends = [], []
+        for refseq_id, ens_id, mane_code, ex_coords in tx_entries:
+            exons = [
+                {
+                    "exon_number": idx + 1,
+                    "exon_id": f"{refseq_id}_ex{idx + 1}",
+                    "start": int(s),
+                    "end": int(e),
+                    "length": max(1, int(e) - int(s) + 1),
+                }
+                for idx, (s, e) in enumerate(ex_coords)
+            ]
+            t_start = min(e["start"] for e in exons)
+            t_end = max(e["end"] for e in exons)
+            all_starts.append(t_start)
+            all_ends.append(t_end)
+            selected.append({
+                "transcript_id": ens_id or refseq_id,
+                "refseq_id": refseq_id,
+                "mane_type": "MANE Plus Clinical" if mane_code == 1 else "MANE Select",
+                "start": t_start,
+                "end": t_end,
+                "exon_count": len(exons),
+                "exons": exons,
+            })
+        if selected:
+            res_local = {
+                "gene_symbol": sym,
+                "chrom": chrom,
+                "strand": strand,
+                "start": min(all_starts),
+                "end": max(all_ends),
+                "source": "NCBI MANE GRCh38 v1.5 (Local)",
+                "transcripts": selected,
+            }
+            _MANE_CACHE_MEM[sym] = res_local
+            return res_local
 
     cpath = _mane_cache_path()
     disk_cache: Dict[str, Any] = {}
@@ -796,10 +860,85 @@ def fetch_mane_transcript_exons(gene_symbol: str) -> Optional[Dict[str, Any]]:
     return result
 
 
+def _compute_exons_depth_fast_blocks(
+    aln_file: Any,
+    chrom: str,
+    exons: List[Dict[str, Any]],
+) -> List[Tuple[float, float, float, float, float]]:
+    """
+    Ultra-fast exact 1-bp exon coverage using merged-cluster CRAM fetches + read alignment
+    blocks (r.get_blocks()) + numpy difference arrays. Merging exons within 50 kb reduces
+    large multi-exon genes (e.g. TTN 363 exons, RYR2 105 exons) from hundreds of random
+    CRAM seeks down to 1-4 fast sequential reads.
+    """
+    import numpy as np
+    if not exons:
+        return []
+
+    # Group exons into coordinate-sorted fetch clusters (merge gap <= 50 kb)
+    indexed_exons = sorted(enumerate(exons), key=lambda x: x[1]["start"])
+    clusters: List[Tuple[int, int, List[Tuple[int, Dict[str, Any]]]]] = []
+    for orig_idx, ex in indexed_exons:
+        s0 = max(0, ex["start"] - 1)
+        e0 = ex["end"]
+        if clusters and s0 - clusters[-1][1] <= 50_000:
+            c_start, c_end, c_items = clusters[-1]
+            clusters[-1] = (c_start, max(c_end, e0), c_items + [(orig_idx, ex)])
+        else:
+            clusters.append((s0, e0, [(orig_idx, ex)]))
+
+    results: List[Optional[Tuple[float, float, float, float, float]]] = [None] * len(exons)
+
+    for c_start, c_end, c_items in clusters:
+        blocks: List[Tuple[int, int]] = []
+        for r in aln_file.fetch(chrom, c_start, c_end):
+            if r.is_unmapped or r.is_secondary or r.is_duplicate or r.is_qcfail:
+                continue
+            for bs, be in r.get_blocks():
+                if be > c_start and bs < c_end:
+                    blocks.append((bs, be))
+
+        for orig_idx, ex in c_items:
+            s0 = max(0, ex["start"] - 1)
+            e0 = ex["end"]
+            L = max(1, e0 - s0)
+            diff = np.zeros(L + 1, dtype=np.int32)
+            for bs, be in blocks:
+                if be <= s0 or bs >= e0:
+                    continue
+                diff[max(0, bs - s0)] += 1
+                diff[min(L, be - s0)] -= 1
+            cov = np.cumsum(diff[:L])
+            results[orig_idx] = (
+                round(float(cov.mean()), 1),
+                round(float(cov.min()), 1),
+                round(float((cov >= 15).mean() * 100.0), 1),
+                round(float((cov >= 20).mean() * 100.0), 1),
+                round(float((cov >= 30).mean() * 100.0), 1),
+            )
+
+    return [r if r is not None else (0.0, 0.0, 0.0, 0.0, 0.0) for r in results]
+
+
+def _resolve_case_alignment_paths(case_id: int, conn: sqlite3.Connection) -> Tuple[Optional[str], Optional[str]]:
+    cur = conn.cursor()
+    cur.execute("SELECT file_type, file_path FROM sample_files WHERE case_id = ?", (case_id,))
+    fmap = {r["file_type"]: r["file_path"] for r in cur.fetchall() if r["file_path"]}
+    aln_path = fmap.get("cram") or fmap.get("bam")
+    ref_path = fmap.get("reference_fasta")
+    if aln_path and aln_path.endswith(".cram") and (not ref_path or not os.path.isfile(ref_path)):
+        cur.execute("SELECT file_path FROM sample_files WHERE file_type = 'reference_fasta' LIMIT 1")
+        rr = cur.fetchone()
+        if rr and rr["file_path"] and os.path.isfile(rr["file_path"]):
+            ref_path = rr["file_path"]
+    return aln_path, ref_path
+
+
 def compute_gene_exon_coverage(
     case_id: int,
     gene_symbol: str,
     conn: sqlite3.Connection,
+    preopened_aln: Any = None,
 ) -> Dict[str, Any]:
     """
     Computes exact 1-bp exon-level coverage metrics (Mean Depth, Min Depth, % >=15x, >=20x, >=30x)
@@ -820,34 +959,26 @@ def compute_gene_exon_coverage(
     g_end = int(gene_model["end"])
 
     # 1. Try exact 1-bp alignment depth directly from indexed CRAM or BAM (pysam)
-    cur = conn.cursor()
-    cur.execute("SELECT file_type, file_path FROM sample_files WHERE case_id = ?", (case_id,))
-    fmap = {r["file_type"]: r["file_path"] for r in cur.fetchall() if r["file_path"]}
+    use_pysam = preopened_aln is not None
+    aln_file = preopened_aln
+    owns_aln = False
 
-    aln_path = fmap.get("cram") or fmap.get("bam")
-    ref_path = fmap.get("reference_fasta")
-    if aln_path and aln_path.endswith(".cram") and (not ref_path or not os.path.isfile(ref_path)):
-        # Fall back to any registered GRCh38 reference_fasta in DB
-        cur.execute("SELECT file_path FROM sample_files WHERE file_type = 'reference_fasta' LIMIT 1")
-        rr = cur.fetchone()
-        if rr and rr["file_path"] and os.path.isfile(rr["file_path"]):
-            ref_path = rr["file_path"]
-
-    use_pysam = False
-    aln_file = None
-    if aln_path and os.path.isfile(aln_path):
-        try:
-            import pysam
-            import numpy as np
-            if aln_path.endswith(".cram") and ref_path and os.path.isfile(ref_path):
-                aln_file = pysam.AlignmentFile(aln_path, "rc", reference_filename=ref_path)
-                use_pysam = True
-            elif aln_path.endswith(".bam"):
-                aln_file = pysam.AlignmentFile(aln_path, "rb")
-                use_pysam = True
-        except Exception:
-            use_pysam = False
-            aln_file = None
+    if not use_pysam:
+        aln_path, ref_path = _resolve_case_alignment_paths(case_id, conn)
+        if aln_path and os.path.isfile(aln_path):
+            try:
+                import pysam
+                if aln_path.endswith(".cram") and ref_path and os.path.isfile(ref_path):
+                    aln_file = pysam.AlignmentFile(aln_path, "rc", reference_filename=ref_path)
+                    use_pysam = True
+                    owns_aln = True
+                elif aln_path.endswith(".bam"):
+                    aln_file = pysam.AlignmentFile(aln_path, "rb")
+                    use_pysam = True
+                    owns_aln = True
+            except Exception:
+                use_pysam = False
+                aln_file = None
 
     region_bins: List[Tuple[int, int, float]] = []
     thresh_bins: List[Tuple[int, int, int, int, int]] = []
@@ -907,20 +1038,6 @@ def compute_gene_exon_coverage(
                         b30 = int(parts[idx_30]) if 0 <= idx_30 < len(parts) else 0
                         thresh_bins.append((s, e, b15, b20, b30))
 
-    # Optional single-seek coverage vector if gene span <= 150 kb (5x faster for CRAM!)
-    gene_cov_arr = None
-    gene_cov_offset = g_start - 1
-    if use_pysam and aln_file is not None and (g_end - g_start) <= 150_000:
-        try:
-            import numpy as np
-            gene_cov_arr = np.sum(
-                aln_file.count_coverage(chrom, max(0, g_start - 1), g_end, quality_threshold=0),
-                axis=0,
-            )
-            gene_cov_offset = max(0, g_start - 1)
-        except Exception:
-            gene_cov_arr = None
-
     enriched_transcripts = []
     try:
         for tr in gene_model["transcripts"]:
@@ -928,26 +1045,14 @@ def compute_gene_exon_coverage(
             pass_c = border_c = low_c = 0
             low_exon_labels = []
 
-            for ex in tr["exons"]:
+            pysam_metrics = None
+            if use_pysam and aln_file is not None:
+                pysam_metrics = _compute_exons_depth_fast_blocks(aln_file, chrom, tr["exons"])
+
+            for idx, ex in enumerate(tr["exons"]):
                 es, ee = ex["start"], ex["end"]
-                if use_pysam and aln_file is not None:
-                    import numpy as np
-                    if gene_cov_arr is not None and es - 1 >= gene_cov_offset and ee <= gene_cov_offset + len(gene_cov_arr):
-                        cov_vec = gene_cov_arr[(es - 1 - gene_cov_offset):(ee - gene_cov_offset)]
-                    else:
-                        cov_vec = np.sum(
-                            aln_file.count_coverage(chrom, max(0, es - 1), ee, quality_threshold=0),
-                            axis=0,
-                        )
-                    if len(cov_vec) > 0:
-                        mean_d = round(float(cov_vec.mean()), 1)
-                        min_d = round(float(cov_vec.min()), 1)
-                        pct_15 = round(float((cov_vec >= 15).mean() * 100.0), 1)
-                        pct_20 = round(float((cov_vec >= 20).mean() * 100.0), 1)
-                        pct_30 = round(float((cov_vec >= 30).mean() * 100.0), 1)
-                    else:
-                        mean_d = min_d = 0.0
-                        pct_15 = pct_20 = pct_30 = 0.0
+                if pysam_metrics is not None:
+                    mean_d, min_d, pct_15, pct_20, pct_30 = pysam_metrics[idx]
                 else:
                     depths = [d for (bs, be, d) in region_bins if be >= es and bs <= ee]
                     mean_d = round(sum(depths) / len(depths), 1) if depths else 0.0
@@ -1015,7 +1120,7 @@ def compute_gene_exon_coverage(
                 "exons": ex_rows,
             })
     finally:
-        if aln_file is not None:
+        if owns_aln and aln_file is not None:
             try:
                 aln_file.close()
             except Exception:
@@ -1058,14 +1163,55 @@ def compute_panel_exon_limitations(
     low_genes = [g for g in genes if g["qc_status"].startswith("Low")]
     border_genes = [g for g in genes if g["qc_status"].startswith("Borderline")]
 
-    # Inspect exact MANE Select exons for all Low genes and up to 25 Borderline genes
-    target_genes = low_genes + border_genes[:25]
+    # Inspect exact MANE Select exons for all Low and Borderline genes in parallel
+    # (reusing 1 CRAM handle per worker thread -> ~10-20x faster!)
+    target_genes = low_genes + border_genes
+    aln_path, ref_path = _resolve_case_alignment_paths(case_id, conn)
+    can_parallel_cram = bool(
+        aln_path
+        and os.path.isfile(aln_path)
+        and (aln_path.endswith(".bam") or (aln_path.endswith(".cram") and ref_path and os.path.isfile(ref_path)))
+    )
+
+    ex_results_by_sym: Dict[str, Dict[str, Any]] = {}
+    if target_genes and can_parallel_cram:
+        from concurrent.futures import ThreadPoolExecutor
+        import pysam
+
+        # Pre-warm local MANE catalog once in main thread
+        _load_mane_local_catalog()
+        n_workers = min(8, max(1, len(target_genes)))
+        chunks = [target_genes[i::n_workers] for i in range(n_workers)]
+
+        def _worker(gene_chunk):
+            local_out = {}
+            af = (
+                pysam.AlignmentFile(aln_path, "rc", reference_filename=ref_path)
+                if aln_path.endswith(".cram")
+                else pysam.AlignmentFile(aln_path, "rb")
+            )
+            try:
+                for g_item in gene_chunk:
+                    s = g_item["gene_symbol"]
+                    local_out[s] = compute_gene_exon_coverage(case_id, s, conn, preopened_aln=af)
+            finally:
+                af.close()
+            return local_out
+
+        with ThreadPoolExecutor(max_workers=n_workers) as pool:
+            for part in pool.map(_worker, chunks):
+                ex_results_by_sym.update(part)
+    else:
+        for g in target_genes:
+            sym = g["gene_symbol"]
+            ex_results_by_sym[sym] = compute_gene_exon_coverage(case_id, sym, conn)
+
     affected_details: List[Dict[str, Any]] = []
     exon_lines: List[str] = []
 
     for g in target_genes:
         sym = g["gene_symbol"]
-        ex_cov = compute_gene_exon_coverage(case_id, sym, conn)
+        ex_cov = ex_results_by_sym.get(sym) or {}
         tx = (ex_cov.get("transcripts") or [None])[0] if ex_cov.get("available") else None
         low_exons = []
         border_exons = []

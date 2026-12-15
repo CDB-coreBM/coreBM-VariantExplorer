@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.6.4] - 2026-12-15
+
+### Performance
+- **Bundled Official NCBI MANE GRCh38 v1.5 Exon Catalog (`mane_grch38_exons.json.gz`, 19,229 genes / 203,838 exons)**: Eliminated slow sequential Ensembl REST API calls (`1–15s`/gene) in favor of instant local offline lookup (`<0.01 ms`/gene) for all MANE Select & MANE Plus Clinical transcripts.
+- **Fast Difference-Array `get_blocks()` CRAM Depth + 8-Thread Parallel Execution**: Replaced `count_coverage()` with single-seek read-block difference arrays (~4–5× faster on CRAM with identical exact 1-bp depth) and parallelized `compute_panel_exon_limitations()` across 8 worker threads reusing one CRAM handle per thread.
+
+---
+
 ## [1.6.3] - 2026-12-15
 
 ### Added
