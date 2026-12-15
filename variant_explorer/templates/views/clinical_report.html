@@ -30,12 +30,14 @@
 
     <!-- Patient / Case Meta -->
     <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 4px; padding: 1rem; margin-bottom: 1.5rem;">
-      <h4 style="font-size: 0.85rem; font-weight: 700; color: #0b2545; margin-bottom: 0.5rem; text-transform: uppercase;">Patient & Specimen Information</h4>
-      <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; font-size: 0.85rem;">
+      <h4 style="font-size: 0.85rem; font-weight: 700; color: #0b2545; margin-bottom: 0.5rem; text-transform: uppercase;">Patient &amp; Sequencing Assay Information</h4>
+      <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.6rem 0.85rem; font-size: 0.84rem;">
         <div><strong>Specimen ID:</strong> <span id="repSpecimenId">-</span></div>
         <div><strong>Assay:</strong> Whole Genome ONT Long-Read</div>
-        <div><strong>Mean Depth:</strong> <span id="repDepth">-</span></div>
         <div><strong>Status:</strong> <span class="badge badge-secondary" id="repOverallStatus">Under Review</span></div>
+        <div><strong>Mean Target Depth:</strong> <span id="repDepth">-</span></div>
+        <div><strong>Read N50:</strong> <span id="repReadN50">-</span></div>
+        <div><strong>Haplotype Block N50:</strong> <span id="repPhaseBlockN50">-</span></div>
       </div>
     </div>
 
@@ -125,7 +127,17 @@
       </table>
     </div>
 
-    <!-- Section 5: Clinical Summary & Sign-off -->
+    <!-- Section 5: Sequencing Coverage Limitations (ISO 15189) -->
+    <div style="margin-bottom: 1.5rem;">
+      <h4 style="font-size: 0.95rem; font-weight: 700; color: #0b2545; border-bottom: 1px solid #cbd5e1; padding-bottom: 0.35rem; margin-bottom: 0.75rem;">
+        5. Sequencing Coverage Limitations (ISO 15189)
+      </h4>
+      <div id="repCoverageLimitationsContainer">
+        <!-- Injected dynamically -->
+      </div>
+    </div>
+
+    <!-- Section 6: Clinical Summary & Sign-off -->
     <div style="border-top: 2px solid #e2e8f0; padding-top: 1rem; margin-top: 2rem;">
       <h4 style="font-size: 0.9rem; font-weight: 700; color: #0b2545; margin-bottom: 0.5rem;">Diagnostic Interpretation & Clinical Commentary</h4>
       <p style="font-size: 0.85rem; color: #334155; line-height: 1.6;" id="repCommentary">

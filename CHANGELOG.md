@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.6.3] - 2026-12-15
+
+### Added
+- **Dedicated Clinical Report Coverage Limitations Section (ISO 15189)**: Both the in-app Clinical Report (Section 5) and exported HTML/PDF report (Section 6) now render `COVERAGE_LIMITATION` entries in a dedicated formatted section displaying all Low/Borderline genes and exact Low-coverage MANE Select exons (no longer grouped under SNVs).
+- **Dedicated Full-Page Virtual Gene Panels Tab under `REFERENCE` (`panels-view`)**: Moved Virtual Gene Panel creation, editing, versioning, and deletion out of the popup modal into its own full-page workspace under **Reference** in the left sidebar.
+
+### Changed
+- **Read-Only Panel Selection in Analysis Views**: Removed panel edit/modify buttons from **SNVs & Indels**, **Structural Variants**, and **DNA Methylation** so Virtual Gene Panels can only be selected there.
+- **Strict Curated-Only Policy for Clinical Report Phasing & STRs**: Section 3 (*Physical Haplotype Phasing & Compound Heterozygosity*) now evaluates compound heterozygosity **only** on SNVs explicitly added to the Clinical Report, and Section 5 (*Short Tandem Repeats*) includes **only** STRs explicitly added to the report.
+
+### Fixed
+- **Authentic Assay Metrics in Clinical Reports**: Populated **Mean Target Depth** (`mean_depth`), **Read N50** (`n50`), and **Haplotype Block N50** (`parse_haploblocks_metrics()`) in both the in-app and exported HTML/PDF reports, replacing `"Not Measured"` placeholders.
+
+---
+
 ## [1.6.2] - 2026-12-15
 
 ### Added

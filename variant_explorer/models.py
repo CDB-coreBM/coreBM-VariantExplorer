@@ -560,11 +560,14 @@ def save_case_report_finding(conn: sqlite3.Connection, case_id: int, finding: Di
     """Save or update a persistent clinical report finding for a case."""
     cursor = conn.cursor()
     finding_type = "SNV"
-    if finding.get("sv_type"):
+    raw_ft = str(finding.get("finding_type") or finding.get("type") or "").upper()
+    if raw_ft == "COVERAGE_LIMITATION" or "coverage limitation" in str(finding.get("acmg_class") or "").lower():
+        finding_type = "COVERAGE_LIMITATION"
+    elif finding.get("sv_type") or raw_ft == "SV":
         finding_type = "SV"
-    elif finding.get("region_type") or "mean_5mc" in finding or "percent_modified" in finding:
+    elif finding.get("region_type") or "mean_5mc" in finding or "percent_modified" in finding or raw_ft == "METHYLATION":
         finding_type = "METHYLATION"
-    elif finding.get("motif") or "allele_1_count" in finding:
+    elif finding.get("motif") or "allele_1_count" in finding or raw_ft == "REPEAT":
         finding_type = "REPEAT"
 
     variant_id = str(finding.get("id") or finding.get("variant_id") or finding.get("reportFindingId") or "")
@@ -585,7 +588,7 @@ def save_case_report_finding(conn: sqlite3.Connection, case_id: int, finding: Di
     alt = finding.get("alt") or ""
     acmg_class = finding.get("acmg_class") or finding.get("clinical_significance") or "Actionable"
     somatic_tier = finding.get("somatic_tier") or ""
-    clinical_notes = finding.get("clinical_notes") or finding.get("interpretation") or ""
+    clinical_notes = finding.get("clinical_notes") or finding.get("notes") or finding.get("interpretation") or finding.get("clinical_significance") or ""
     finding_json = json.dumps(finding)
 
     cursor.execute("""

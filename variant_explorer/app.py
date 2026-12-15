@@ -2769,20 +2769,36 @@ def create_app(db_path: Optional[str] = None) -> Flask:
         repeats = [dict(r) for r in cursor.fetchall()]
         from .models import get_case_report_findings
         curated_findings = get_case_report_findings(conn, case_id)
+
+        # Compute authentic LongPhase Haplotype Block N50 for Assay Metrics
+        from .clinical_analytics import resolve_case_epi2me_dir, parse_haploblocks_metrics
+        sample_dir = resolve_case_epi2me_dir(case_id, conn)
+        phasing_metrics = parse_haploblocks_metrics(sample_dir, case_id, conn)
         conn.close()
+
+        case_meta = dict(summary["case"])
+        if phasing_metrics.get("phase_block_n50_bp"):
+            case_meta["phase_block_n50"] = phasing_metrics["phase_block_n50_bp"]
 
         from .phasing_engine import PhasingEngine
         from .report_generator import ClinicalReportGenerator
 
-        phased_pairs = PhasingEngine.evaluate_compound_heterozygosity(snvs)
+        # Strict Curated-Only Policy: only evaluate compound-het phasing on SNVs explicitly added to the report
+        curated_snvs = [
+            f for f in curated_findings
+            if (f.get("finding_type") or "").upper() == "SNV"
+            and "coverage limitation" not in str(f.get("acmg_class") or "").lower()
+            and (f.get("type") or "").upper() != "COVERAGE_LIMITATION"
+        ]
+        phased_pairs = PhasingEngine.evaluate_compound_heterozygosity(curated_snvs) if len(curated_snvs) >= 2 else []
 
         report_data = ClinicalReportGenerator.compile_report_data(
-            case=summary["case"],
+            case=case_meta,
             snvs=snvs,
             svs=svs,
             meth=meth,
             phased_pairs=phased_pairs,
-            repeats=repeats,
+            repeats=[],  # Strict Curated-Only: only STRs explicitly added to the report appear
             curated_findings=curated_findings
         )
 

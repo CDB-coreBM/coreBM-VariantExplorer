@@ -3,10 +3,10 @@
   <div class="case-summary-card">
     <div>
       <h3 style="font-size: 1.1rem; font-weight: 700; color: var(--primary-navy);">
-        <i class="fa-solid fa-book-medical" style="color: var(--clinical-blue);"></i> Clinical Dictionaries &amp; Virtual Gene Panels
+        <i class="fa-solid fa-book-open" style="color: var(--clinical-blue);"></i> Clinical Dictionaries — Human Phenotype Ontology (HPO)
       </h3>
       <p style="font-size: 0.82rem; color: var(--text-muted);">
-        Consult the official JAX Human Phenotype Ontology (HPO) catalog, combine multiple HPO terms or genes (Sum/Union or Overlap/Intersection), and manage versioned Virtual Gene Panels.
+        Consult the official JAX Human Phenotype Ontology (HPO) catalog and combine multiple HPO terms or genes using Sum/Union or Overlap/Intersection.
       </p>
     </div>
     <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
@@ -14,19 +14,7 @@
     </div>
   </div>
 
-  <!-- Sub-tab Switcher: HPO Dictionary vs Virtual Gene Panels -->
-  <div style="display: flex; gap: 0.5rem; margin-bottom: 1rem;">
-    <button type="button" id="dictTabHpoBtn" class="btn btn-primary" style="font-size: 0.82rem; font-weight: 700;" onclick="switchDictTab('hpo')">
-      <i class="fa-solid fa-stethoscope"></i> HPO Phenotype-to-Gene Dictionary
-    </button>
-    <button type="button" id="dictTabPanelsBtn" class="btn btn-secondary" style="font-size: 0.82rem; font-weight: 700;" onclick="switchDictTab('panels')">
-      <i class="fa-solid fa-layer-group"></i> Virtual Gene Panels
-    </button>
-  </div>
-
-  <!-- =============================================================== -->
-  <!-- TAB 1: HPO PHENOTYPE-TO-GENE DICTIONARY                         -->
-  <!-- =============================================================== -->
+  <!-- HPO PHENOTYPE-TO-GENE DICTIONARY -->
   <div id="dictHpoSection">
     <!-- Additive Multi-HPO / Multi-Gene Query Builder -->
     <div class="filter-card" style="margin-bottom: 1rem;">
@@ -105,34 +93,6 @@
         <div style="text-align: center; color: #64748b; padding: 2.5rem 1rem; font-size: 0.84rem;">
           <i class="fa-solid fa-hand-pointer" style="font-size: 1.6rem; color: #94a3b8; display: block; margin-bottom: 0.5rem;"></i>
           Add one or more HPO terms or genes above (or click any row on the left) to inspect, search, and sort the resulting gene set.
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <!-- =============================================================== -->
-  <!-- TAB 2: VIRTUAL GENE PANELS CONSULTATION & MANAGEMENT            -->
-  <!-- =============================================================== -->
-  <div id="dictPanelsSection" style="display: none;">
-    <div class="filter-card" style="margin-bottom: 1rem;">
-      <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.65rem;">
-        <div>
-          <h4 class="drawer-section-title" style="margin-bottom: 0.15rem;"><i class="fa-solid fa-layer-group" style="color: var(--clinical-blue);"></i> Versioned Clinical Virtual Gene Panels</h4>
-          <p style="font-size: 0.78rem; color: var(--text-muted); margin: 0;">Inspect active gene lists, search genes inside panels, or launch the Panel Editor to create/modify versions.</p>
-        </div>
-        <button type="button" class="btn btn-primary" style="font-size: 0.8rem;" onclick="openGenePanelModal()">
-          <i class="fa-solid fa-sliders"></i> Create / Modify Panels &amp; Versions
-        </button>
-      </div>
-    </div>
-
-    <div style="display: grid; grid-template-columns: minmax(280px, 0.9fr) minmax(360px, 1.3fr); gap: 1rem; align-items: start;">
-      <div class="filter-card" id="dictPanelsListContainer" style="display: flex; flex-direction: column; gap: 0.5rem; max-height: 540px; overflow-y: auto;">
-        <div style="text-align: center; color: #64748b; padding: 1.5rem;">Loading virtual gene panels...</div>
-      </div>
-      <div class="filter-card" id="dictPanelDetailContainer" style="min-height: 300px;">
-        <div style="text-align: center; color: #64748b; padding: 2.5rem 1rem; font-size: 0.84rem;">
-          Select a Virtual Gene Panel on the left to inspect its curated genes and version history.
         </div>
       </div>
     </div>

@@ -61,12 +61,10 @@ async function loadGenePanelsDropdown() {
   }
 }
 
-function openGenePanelModal() {
-  const modal = document.getElementById('genePanelModal');
-  if (modal) modal.style.display = 'flex';
+function initPanelsView() {
   renderPanelList();
   if (allPanelsCache.length > 0) {
-    selectPanelInModal(allPanelsCache[0].id);
+    selectPanelInModal(activePanelData && activePanelData.id ? activePanelData.id : allPanelsCache[0].id);
   } else {
     loadGenePanelsDropdown().then(() => {
       renderPanelList();
@@ -75,11 +73,18 @@ function openGenePanelModal() {
   }
 }
 
+function openGenePanelModal() {
+  if (typeof switchView === 'function') {
+    switchView('panels-view');
+  } else {
+    initPanelsView();
+  }
+}
+
 function closeGenePanelModal() {
-  const modal = document.getElementById('genePanelModal');
-  if (modal) modal.style.display = 'none';
   hideNewPanelForm();
 }
+window.initPanelsView = initPanelsView;
 
 function renderPanelList() {
   const container = document.getElementById('panelListContainer');

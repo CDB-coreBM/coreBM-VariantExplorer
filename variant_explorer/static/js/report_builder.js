@@ -272,25 +272,54 @@ function updateClinicalReport(caseData) {
   const repCaseHeader = document.getElementById('reportCaseIdHeader');
   const repSpecimen = document.getElementById('repSpecimenId');
   const repDepth = document.getElementById('repDepth');
+  const repReadN50 = document.getElementById('repReadN50');
+  const repPhaseBlockN50 = document.getElementById('repPhaseBlockN50');
   const repDate = document.getElementById('reportDate');
   const repOverallStatus = document.getElementById('repOverallStatus');
   const repComm = document.getElementById('repCommentary');
   
   if (repCaseHeader) repCaseHeader.textContent = `Case: ${c.sample_name || c.case_id || 'Active Case'}`;
   if (repSpecimen) repSpecimen.textContent = c.sample_name || c.case_id || '-';
-  if (repDepth) repDepth.textContent = `${c.mean_depth ? c.mean_depth.toFixed(1) + 'x' : '-'} (${c.platform || 'Oxford Nanopore'})`;
+  if (repDepth) repDepth.textContent = `${c.mean_depth ? Number(c.mean_depth).toFixed(2) + 'x' : 'Not Measured'}`;
+  if (repReadN50) repReadN50.textContent = c.n50 ? `${(Number(c.n50) / 1000).toFixed(1)} kb (${Number(c.n50).toLocaleString()} bp)` : 'Not Measured';
+  if (repPhaseBlockN50) {
+    const pbEl = document.getElementById('qcPhaseBlockN50');
+    const pbTxt = pbEl && pbEl.textContent && pbEl.textContent !== '-' ? pbEl.textContent : null;
+    if (pbTxt) {
+      repPhaseBlockN50.textContent = pbTxt;
+    } else if (AppState.activeCaseId) {
+      repPhaseBlockN50.textContent = 'Loading...';
+      fetch(`/api/cases/${encodeURIComponent(AppState.activeCaseId)}/qc_analytics`)
+        .then((r) => r.ok ? r.json() : null)
+        .then((d) => {
+          const kb = d && d.phasing && d.phasing.phase_block_n50_kb;
+          if (repPhaseBlockN50) {
+            repPhaseBlockN50.textContent = kb ? (kb >= 1000 ? `${(kb / 1000).toFixed(2)} Mb` : `${kb.toLocaleString()} kb`) : 'Not Measured';
+          }
+        })
+        .catch(() => { if (repPhaseBlockN50) repPhaseBlockN50.textContent = 'Not Measured'; });
+    } else {
+      repPhaseBlockN50.textContent = 'Not Measured';
+    }
+  }
   if (repDate) repDate.textContent = `Date: ${new Date().toISOString().split('T')[0]}`;
 
   const customFindings = AppState.customReportFindings || [];
-  const customSnvs = customFindings.filter(f => !f.sv_type && !f.region_type && !f.motif && f.finding_type !== 'SV' && f.finding_type !== 'METHYLATION' && f.finding_type !== 'REPEAT');
-  const customSvs = customFindings.filter(f => Boolean(f.sv_type || f.finding_type === 'SV'));
-  const customMeth = customFindings.filter(f => Boolean(f.region_type || f.mean_5mc !== undefined || f.percent_modified !== undefined || f.finding_type === 'METHYLATION'));
-  const customRepeats = customFindings.filter(f => Boolean(f.motif || f.allele_1_count !== undefined || f.finding_type === 'REPEAT'));
+  const isCovLim = (f) => {
+    const ft = String(f.finding_type || f.type || '').toUpperCase();
+    const ac = String(f.acmg_class || '').toLowerCase();
+    return ft === 'COVERAGE_LIMITATION' || ac.includes('coverage limitation');
+  };
+  const customCovLims = customFindings.filter(isCovLim);
+  const customSnvs = customFindings.filter(f => !isCovLim(f) && !f.sv_type && !f.region_type && !f.motif && f.finding_type !== 'SV' && f.finding_type !== 'METHYLATION' && f.finding_type !== 'REPEAT');
+  const customSvs = customFindings.filter(f => !isCovLim(f) && Boolean(f.sv_type || f.finding_type === 'SV'));
+  const customMeth = customFindings.filter(f => !isCovLim(f) && Boolean(f.region_type || f.mean_5mc !== undefined || f.percent_modified !== undefined || f.finding_type === 'METHYLATION'));
+  const customRepeats = customFindings.filter(f => !isCovLim(f) && Boolean(f.motif || f.allele_1_count !== undefined || f.finding_type === 'REPEAT'));
 
   if (repOverallStatus) {
     if (customFindings.length > 0) {
       repOverallStatus.className = 'badge badge-pathogenic';
-      repOverallStatus.textContent = `${customFindings.length} Curated Findings`;
+      repOverallStatus.textContent = `${customFindings.length} Curated Entries`;
     } else {
       repOverallStatus.className = 'badge badge-secondary';
       repOverallStatus.textContent = 'No Actionable Findings Curated';
@@ -299,9 +328,46 @@ function updateClinicalReport(caseData) {
 
   if (repComm) {
     if (customFindings.length > 0) {
-      repComm.textContent = `Clinical long-read sequencing review for ${c.patient_name || c.case_id || 'specimen'}: ${customFindings.length} verified genomic alteration(s) curated for clinical evaluation (${customSnvs.length} SNV/indel, ${customSvs.length} SV, ${customMeth.length} epigenetic locus, ${customRepeats.length} repeat expansion).`;
+      repComm.textContent = `Clinical long-read sequencing review for ${c.patient_name || c.case_id || 'specimen'}: ${customSnvs.length} SNV/indel, ${customSvs.length} SV, ${customMeth.length} epigenetic locus, ${customRepeats.length} repeat expansion, and ${customCovLims.length} ISO 15189 coverage limitation(s) curated.`;
     } else {
       repComm.textContent = 'No diagnostic commentary entered yet by the clinical molecular geneticist.';
+    }
+  }
+
+  // Render Section 5: Sequencing Coverage Limitations (ISO 15189)
+  const repCovEl = document.getElementById('repCoverageLimitationsContainer');
+  if (repCovEl) {
+    if (customCovLims.length === 0) {
+      repCovEl.innerHTML = '<div style="text-align:center; color:var(--text-muted); padding:1.1rem; background:#f8fafc; border:1px solid #e2e8f0; border-radius:6px; font-size:0.84rem;">No sequencing coverage limitations exported yet. Use <strong>Export Panel Limitations to Report</strong> in Case QC &amp; Phasing.</div>';
+    } else {
+      repCovEl.innerHTML = customCovLims.map((lim) => {
+        const fid = lim.reportFindingId || lim.db_id || lim.id;
+        const title = lim.gene_symbol || lim.name || 'Coverage Limitation';
+        const raw = String(lim.clinical_notes || lim.notes || lim.clinical_significance || '');
+        const blocks = raw.split('||').map((b) => b.trim()).filter(Boolean);
+        const formatted = blocks.map((b) => {
+          if (b.startsWith('Specific Low-Coverage Exons')) {
+            const idx = b.indexOf(':');
+            const hdr = idx >= 0 ? b.slice(0, idx) : b;
+            const rest = idx >= 0 ? b.slice(idx + 1) : '';
+            const items = rest.split('|').map((x) => x.trim()).filter(Boolean);
+            return `<div style="margin-top:0.45rem; font-weight:700; color:#991b1b; font-size:0.82rem;">${hdr}:</div><ul style="margin:0.25rem 0 0 1.2rem; padding:0; font-size:0.8rem; color:#1e293b;">${items.map((it) => `<li style="margin:0.18rem 0;"><code>${it}</code></li>`).join('')}</ul>`;
+          }
+          return `<p style="margin:0.22rem 0; font-size:0.82rem; color:#334155; line-height:1.45;">${b}</p>`;
+        }).join('');
+
+        return `
+          <div style="background:#fff5f5; border:1px solid #fecaca; border-left:4px solid #dc2626; border-radius:6px; padding:0.85rem 1rem; margin-bottom:0.75rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.35rem;">
+              <strong style="color:#991b1b; font-size:0.88rem;"><i class="fa-solid fa-triangle-exclamation"></i> ${title}</strong>
+              <button class="btn btn-secondary" style="padding:0.15rem 0.45rem; font-size:0.7rem; border-color:#fecdd3;" onclick="removeReportFinding('${fid}')" title="Remove limitation from report">
+                <i class="fa-solid fa-trash-can" style="color:#ef4444;"></i>
+              </button>
+            </div>
+            ${formatted || `<p style="font-size:0.82rem; color:#334155;">${raw}</p>`}
+          </div>
+        `;
+      }).join('');
     }
   }
 

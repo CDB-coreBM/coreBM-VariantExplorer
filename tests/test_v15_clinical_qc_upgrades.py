@@ -340,3 +340,48 @@ def test_panel_coverage_limitations_includes_low_exons(v15_env):
     assert "Low-Coverage Exons" in data["limitation_text"]
     brca1 = next(g for g in data["affected_genes"] if g["gene_symbol"] == "BRCA1")
     assert len(brca1["low_exons"]) > 0
+
+
+def test_clinical_report_curated_only_and_authentic_metrics(v15_env):
+    client = v15_env["client"]
+    cid = v15_env["case_id"]
+
+    # Add a coverage limitation finding explicitly to the clinical report
+    lim_payload = {
+        "id": "cov-lim-test-1",
+        "type": "COVERAGE_LIMITATION",
+        "gene_symbol": "Hereditary Cancer (v1.0)",
+        "acmg_class": "ISO 15189 Coverage Limitation",
+        "notes": "ISO 15189 Coverage Limitation — Hereditary Cancer || Genes with Low Coverage (<15x, n=1): BRCA1 (12.0x) || Specific Low-Coverage Exons (<15x, MANE Select): BRCA1 (NM_007294.4) [Low exons <15x: 1]: Exon 1 (12.0x, min 12x, 10.0% >=20x)",
+    }
+    post_res = client.post(f"/api/cases/{cid}/report_findings", json=lim_payload)
+    assert post_res.status_code == 200
+
+    # Fetch JSON report
+    rep = client.get(f"/api/reports/{cid}/download?format=json").get_json()
+    # 1. Authentic Assay Metrics (never 'Not Measured' when case has depth, n50, haploblocks)
+    specs = rep["assay_specifications"]
+    assert specs["mean_target_coverage"] == "30.20x"
+    assert "15.2 kb" in specs["read_n50"]
+    assert "2.00 Mb" in specs["phase_block_n50"]
+
+    # 2. Coverage limitation is separated from SNVs and placed in coverage_limitations
+    findings = rep["actionable_findings"]
+    assert len(findings["snvs_indels"]) == 0
+    assert len(findings["coverage_limitations"]) == 1
+
+    # 3. Strict Curated-Only: no uncurated phasing pairs or STRs leak into the report
+    assert len(findings["phased_compound_heterozygous"]) == 0
+    assert len(findings["repeat_expansions"]) == 0
+
+    # 4. HTML report renders Section 6 with the Low gene & Low exon details
+    html_rep = client.get(f"/api/reports/{cid}/download?format=html").get_data(as_text=True)
+    assert "6. Sequencing Coverage Limitations (ISO 15189)" in html_rep
+    assert "BRCA1" in html_rep
+    assert "Exon 1" in html_rep
+
+    # 5. Main page has dedicated panels-view tab under Reference & no openGenePanelModalBtn in SNV/SV/Meth
+    main_html = client.get("/").get_data(as_text=True)
+    assert 'id="panels-view"' in main_html
+    assert 'data-view="panels-view"' in main_html
+    assert "openGenePanelModalBtn" not in main_html

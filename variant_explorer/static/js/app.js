@@ -248,6 +248,7 @@ function switchView(viewId) {
   else if (viewId === 'locus-view') { if (typeof initIgvBrowser === 'function') initIgvBrowser(); }
   else if (viewId === 'report-view') updateClinicalReport(AppState.activeCaseData);
   else if (viewId === 'hpo-view') { if (typeof loadHpoDictionaryView === 'function') loadHpoDictionaryView(); }
+  else if (viewId === 'panels-view') { if (typeof initPanelsView === 'function') initPanelsView(); }
 }
 
 function updateHeaderBadges(caseData) {

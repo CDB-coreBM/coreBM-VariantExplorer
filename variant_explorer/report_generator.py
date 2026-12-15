@@ -35,14 +35,18 @@ class ClinicalReportGenerator:
         Prioritizes curated findings explicitly added by the clinical team when present.
         """
         repeats_list = list(repeats or [])
+        coverage_limitations: List[Dict[str, Any]] = []
 
-        if curated_findings and len(curated_findings) > 0:
+        if curated_findings is not None and len(curated_findings) > 0:
             actionable_snvs = []
             actionable_svs = []
             actionable_meth = []
             for f in curated_findings:
-                ftype = (f.get("finding_type") or "").upper()
-                if ftype == "SV" or f.get("sv_type"):
+                ftype = (f.get("finding_type") or f.get("type") or "").upper()
+                acmg_low = str(f.get("acmg_class") or "").lower()
+                if ftype == "COVERAGE_LIMITATION" or "coverage limitation" in acmg_low:
+                    coverage_limitations.append(f)
+                elif ftype == "SV" or f.get("sv_type"):
                     actionable_svs.append(f)
                 elif ftype == "METHYLATION" or f.get("region_type") or "percent_modified" in f or "mean_5mc" in f:
                     actionable_meth.append(f)
@@ -98,12 +102,16 @@ class ClinicalReportGenerator:
             normalized_meth.append(m_copy)
 
         # Build clean metadata without fabricated defaults
-        mean_cov = case.get("mean_coverage")
-        cov_str = f"{mean_cov}x" if mean_cov is not None else "Not Measured"
-        r_n50 = case.get("read_n50")
-        r_n50_str = f"{r_n50:,} bp" if r_n50 else "Not Measured"
-        pb_n50 = case.get("phase_block_n50")
-        pb_n50_str = f"{pb_n50:,} bp" if pb_n50 else "Not Measured"
+        mean_cov = case.get("mean_depth") if case.get("mean_depth") is not None else case.get("mean_coverage")
+        cov_str = f"{float(mean_cov):.2f}x" if (mean_cov is not None and float(mean_cov) > 0) else "Not Measured"
+        r_n50 = case.get("n50") if case.get("n50") is not None else case.get("read_n50")
+        r_n50_str = f"{int(r_n50) / 1000.0:.1f} kb ({int(r_n50):,} bp)" if (r_n50 and float(r_n50) > 0) else "Not Measured"
+        pb_n50 = case.get("phase_block_n50") if case.get("phase_block_n50") is not None else case.get("phase_block_n50_bp")
+        if pb_n50 and float(pb_n50) > 0:
+            pb_int = int(pb_n50)
+            pb_n50_str = f"{pb_int / 1e6:.2f} Mb ({pb_int:,} bp)" if pb_int >= 1_000_000 else f"{pb_int / 1000.0:.1f} kb ({pb_int:,} bp)"
+        else:
+            pb_n50_str = "Not Measured"
 
         report = {
             "report_id": f"REP-{case.get('case_id', 'SAMPLE')}-{datetime.now().strftime('%Y%m%d%H%M')}",
@@ -138,7 +146,8 @@ class ClinicalReportGenerator:
                 "structural_variants": normalized_svs,
                 "methylation_alterations": normalized_meth,
                 "phased_compound_heterozygous": phased_pairs or [],
-                "repeat_expansions": repeats_list
+                "repeat_expansions": repeats_list,
+                "coverage_limitations": coverage_limitations,
             },
             "acmg_sf_findings": [
                 v for v in snvs if v.get("gene_symbol") in ["BRCA1", "BRCA2", "MLH1", "MSH2", "TP53", "APC", "PTEN"]
@@ -149,6 +158,33 @@ class ClinicalReportGenerator:
         }
 
         return report
+
+    @classmethod
+    def _render_coverage_limitations_html(cls, limitations: List[Dict[str, Any]]) -> str:
+        if not limitations:
+            return '<div class="box" style="color: #64748b; text-align: center; font-size: 0.85rem;">No sequencing coverage limitations reported for this case.</div>'
+        import html as _html
+        cards = []
+        for lim in limitations:
+            title = _html.escape(str(lim.get("gene_symbol") or lim.get("name") or "Coverage Limitation"))
+            raw_text = str(lim.get("clinical_notes") or lim.get("notes") or lim.get("clinical_significance") or "")
+            # Break structured ISO 15189 limitation sections ('||') and exon entries ('|') cleanly
+            blocks = [b.strip() for b in raw_text.split("||") if b.strip()]
+            body_html = ""
+            for b in blocks:
+                if b.startswith("Specific Low-Coverage Exons"):
+                    hdr, _, rest = b.partition(":")
+                    items = [x.strip() for x in rest.split("|") if x.strip()]
+                    li_html = "".join(f"<li style='margin: 0.2rem 0;'><code>{_html.escape(it)}</code></li>" for it in items)
+                    body_html += f"<div style='margin-top: 0.45rem; font-weight: 700; color: #991b1b;'>{_html.escape(hdr)}:</div><ul style='margin: 0.25rem 0 0 1.2rem; padding: 0; font-size: 0.82rem;'>{li_html}</ul>"
+                else:
+                    body_html += f"<p style='margin: 0.25rem 0; font-size: 0.84rem; color: #334155;'>{_html.escape(b)}</p>"
+            cards.append(
+                f"<div class='box' style='border-left: 4px solid #dc2626; margin-bottom: 0.85rem;'>"
+                f"<div style='font-weight: 700; color: #991b1b; margin-bottom: 0.35rem;'>{title}</div>"
+                f"{body_html}</div>"
+            )
+        return "".join(cards)
 
     @classmethod
     def render_html_report(cls, report_data: Dict[str, Any]) -> str:
@@ -429,6 +465,9 @@ class ClinicalReportGenerator:
       {repeat_rows}
     </tbody>
   </table>
+
+  <div class="section-title">6. Sequencing Coverage Limitations (ISO 15189)</div>
+  {cls._render_coverage_limitations_html(findings.get("coverage_limitations") or [])}
 
   <div class="signature-section">
     <div>
