@@ -452,24 +452,37 @@ function exportCoverageLimitationToReport(titleLabel, limitationText, chrom, sta
   }
 }
 
-function exportPanelCoverageLimitations() {
+async function exportPanelCoverageLimitations(btnEl) {
   const d = window._lastPanelCoverageData;
-  if (!d || !d.genes || d.genes.length === 0) return;
-  const lowGenes = d.genes.filter((g) => g.qc_status.startsWith('Low'));
-  const borderGenes = d.genes.filter((g) => g.qc_status.startsWith('Borderline'));
+  const sel = document.getElementById('qcPanelCoverageSelect');
+  const panelId = sel ? sel.value : '';
+  if (!AppState.activeCaseId || !panelId) return;
 
-  const parts = [];
-  if (lowGenes.length > 0) {
-    parts.push(`Low Coverage (<15x, n=${lowGenes.length}): ` + lowGenes.map((g) => `${g.gene_symbol} (${g.mean_depth.toFixed(1)}x, ${g.pct_20x !== null ? g.pct_20x.toFixed(1) + '%' : '-'} >=20x)`).join(', '));
+  const origHtml = btnEl ? btnEl.innerHTML : '';
+  if (btnEl) {
+    btnEl.disabled = true;
+    btnEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Computing Low Exons...';
   }
-  if (borderGenes.length > 0) {
-    parts.push(`Borderline (15-20x, n=${borderGenes.length}): ` + borderGenes.map((g) => `${g.gene_symbol} (${g.mean_depth.toFixed(1)}x)`).join(', '));
-  }
-  const limText = parts.length > 0
-    ? `ISO 15189 Panel Coverage Limitation (${d.panel_name} ${d.panel_version || ''}): ${parts.join(' | ')}. Analytical sensitivity for heterozygous SNVs/small indels in suboptimal regions may be reduced.`
-    : `ISO 15189 Panel Coverage Audit (${d.panel_name} ${d.panel_version || ''}): All ${d.genes.length} evaluated genes met >=20x clinical sequencing depth.`;
 
-  exportCoverageLimitationToReport(d.panel_name || 'Virtual Panel', limText, 'Panel-Wide', 0, 0);
+  try {
+    const res = await fetch(`/api/cases/${encodeURIComponent(AppState.activeCaseId)}/panel_coverage_limitations?panel_id=${encodeURIComponent(panelId)}`);
+    const data = await res.json();
+    if (!res.ok || !data.available) {
+      throw new Error(data.message || `HTTP ${res.status}`);
+    }
+    const label = `${data.panel_name || (d && d.panel_name) || 'Virtual Panel'} (${data.panel_version || ''})`;
+    exportCoverageLimitationToReport(label, data.limitation_text, 'Panel-Wide', 0, 0);
+  } catch (err) {
+    console.error('Failed to compute exon-level panel limitations:', err);
+    if (typeof showToast === 'function') {
+      showToast(`Error computing exon limitations: ${err.message}`, 'error');
+    }
+  } finally {
+    if (btnEl) {
+      btnEl.disabled = false;
+      btnEl.innerHTML = origHtml || '<i class="fa-solid fa-file-medical"></i> Export Panel Limitations to Report';
+    }
+  }
 }
 
 async function toggleGeneExonCoverage(geneSymbol, btnEl) {
@@ -629,7 +642,7 @@ async function loadPanelCoverageAudit() {
         <span class="badge" style="background:#dcfce7; color:#166534; border:1px solid #86efac;"><i class="fa-solid fa-circle-check"></i> Pass (&ge;20x): <strong>${s.pass_20x || 0}</strong></span>
         <span class="badge" style="background:#fef3c7; color:#92400e; border:1px solid #fcd34d;"><i class="fa-solid fa-triangle-exclamation"></i> Borderline (15–20x): <strong>${s.borderline || 0}</strong></span>
         <span class="badge" style="background:#fee2e2; color:#991b1b; border:1px solid #fca5a5;"><i class="fa-solid fa-circle-xmark"></i> Low (&lt;15x): <strong>${s.low || 0}</strong></span>
-        <button type="button" class="btn btn-secondary" style="margin-left:auto; padding:0.2rem 0.6rem; font-size:0.75rem;" onclick="exportPanelCoverageLimitations()">
+        <button type="button" class="btn btn-secondary" style="margin-left:auto; padding:0.2rem 0.6rem; font-size:0.75rem;" onclick="exportPanelCoverageLimitations(this)">
           <i class="fa-solid fa-file-medical"></i> Export Panel Limitations to Report
         </button>
       `;

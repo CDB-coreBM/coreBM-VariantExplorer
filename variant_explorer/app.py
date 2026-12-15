@@ -2511,6 +2511,36 @@ def create_app(db_path: Optional[str] = None) -> Flask:
             **audit,
         })
 
+    @app.route("/api/cases/<case_id_str>/panel_coverage_limitations", methods=["GET"])
+    def get_case_panel_coverage_limitations(case_id_str: str):
+        panel_id = request.args.get("panel_id", "").strip()
+        if not panel_id:
+            return jsonify({"status": "error", "message": "panel_id query parameter is required."}), 400
+
+        conn = get_db_connection(app.config.get("DB_PATH"))
+        case_id = resolve_case_id(conn, case_id_str)
+        if not case_id:
+            conn.close()
+            return jsonify({"status": "error", "message": f"Case '{case_id_str}' not found."}), 404
+
+        cursor = conn.cursor()
+        cursor.execute("""
+            SELECT gp.name, gpv.version_str, gpv.gene_list_json
+            FROM gene_panels gp
+            JOIN gene_panel_versions gpv ON gpv.panel_id = gp.id AND gpv.is_active = 1
+            WHERE gp.id = ?
+        """, (panel_id,))
+        p_row = cursor.fetchone()
+        if not p_row:
+            conn.close()
+            return jsonify({"status": "error", "message": f"Gene panel '{panel_id}' not found."}), 404
+
+        panel_genes = json.loads(p_row["gene_list_json"] or "[]")
+        from .clinical_analytics import compute_panel_exon_limitations
+        res = compute_panel_exon_limitations(case_id, panel_genes, p_row["name"], p_row["version_str"], conn)
+        conn.close()
+        return jsonify({"status": "success", "case_id": case_id, **res})
+
     @app.route("/api/cases/<case_id_str>/gene_exon_coverage", methods=["GET"])
     def get_case_gene_exon_coverage(case_id_str: str):
         gene = request.args.get("gene", "").strip()

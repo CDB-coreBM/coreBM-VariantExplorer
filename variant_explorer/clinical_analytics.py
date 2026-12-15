@@ -1032,3 +1032,119 @@ def compute_gene_exon_coverage(
         "coverage_source": coverage_source,
         "transcripts": enriched_transcripts,
     }
+
+
+def compute_panel_exon_limitations(
+    case_id: int,
+    panel_genes: List[str],
+    panel_name: str,
+    panel_version: str,
+    conn: sqlite3.Connection,
+) -> Dict[str, Any]:
+    """
+    Computes an ISO 15189 panel-wide coverage limitation report listing all Low (<15x)
+    and Borderline (15-20x) genes along with their exact Low-coverage MANE Select exons.
+    """
+    audit = compute_panel_coverage_audit(case_id, panel_genes, conn)
+    if not audit.get("available"):
+        return {
+            "available": False,
+            "message": audit.get("message", "Coverage audit unavailable for this case."),
+            "limitation_text": "",
+            "affected_genes": [],
+        }
+
+    genes = audit.get("genes") or []
+    low_genes = [g for g in genes if g["qc_status"].startswith("Low")]
+    border_genes = [g for g in genes if g["qc_status"].startswith("Borderline")]
+
+    # Inspect exact MANE Select exons for all Low genes and up to 25 Borderline genes
+    target_genes = low_genes + border_genes[:25]
+    affected_details: List[Dict[str, Any]] = []
+    exon_lines: List[str] = []
+
+    for g in target_genes:
+        sym = g["gene_symbol"]
+        ex_cov = compute_gene_exon_coverage(case_id, sym, conn)
+        tx = (ex_cov.get("transcripts") or [None])[0] if ex_cov.get("available") else None
+        low_exons = []
+        border_exons = []
+        tx_id = ""
+        if tx:
+            tx_id = tx.get("refseq_id") or tx.get("transcript_id") or ""
+            for ex in tx.get("exons") or []:
+                if ex["qc_status"].startswith("Low"):
+                    low_exons.append(ex)
+                elif ex["qc_status"].startswith("Borderline"):
+                    border_exons.append(ex)
+
+        affected_details.append({
+            "gene_symbol": sym,
+            "chrom": g["chrom"],
+            "mean_depth": g["mean_depth"],
+            "pct_20x": g["pct_20x"],
+            "qc_status": g["qc_status"],
+            "transcript": tx_id,
+            "low_exons": [
+                {
+                    "exon_number": e["exon_number"],
+                    "mean_depth": e["mean_depth"],
+                    "min_depth": e["min_depth"],
+                    "pct_20x": e["pct_20x"],
+                }
+                for e in low_exons
+            ],
+            "borderline_exons": [
+                {
+                    "exon_number": e["exon_number"],
+                    "mean_depth": e["mean_depth"],
+                    "min_depth": e["min_depth"],
+                    "pct_20x": e["pct_20x"],
+                }
+                for e in border_exons
+            ],
+        })
+
+        if low_exons:
+            ex_str = ", ".join(
+                f"Exon {e['exon_number']} ({e['mean_depth']:.1f}x, min {e['min_depth']:.0f}x, {e['pct_20x'] if e['pct_20x'] is not None else '-'}% >=20x)"
+                for e in low_exons
+            )
+            tx_tag = f" ({tx_id})" if tx_id else ""
+            exon_lines.append(f"{sym}{tx_tag} [Low exons <15x: {len(low_exons)}]: {ex_str}")
+
+    header = f"ISO 15189 Coverage Limitation — {panel_name} ({panel_version or 'active'}, {len(genes)} genes evaluated):"
+    sections = []
+    if low_genes:
+        sections.append(
+            f"Genes with Low Coverage (<15x, n={len(low_genes)}): "
+            + ", ".join(f"{g['gene_symbol']} ({g['mean_depth']:.1f}x)" for g in low_genes)
+        )
+    if border_genes:
+        sections.append(
+            f"Genes with Borderline Coverage (15-20x, n={len(border_genes)}): "
+            + ", ".join(f"{g['gene_symbol']} ({g['mean_depth']:.1f}x)" for g in border_genes)
+        )
+    if exon_lines:
+        sections.append("Specific Low-Coverage Exons (<15x, MANE Select): " + " | ".join(exon_lines))
+
+    if sections:
+        limitation_text = (
+            f"{header} " + " || ".join(sections)
+            + ". Analytical sensitivity for heterozygous SNVs and small indels in these genes/exons may be reduced."
+        )
+    else:
+        limitation_text = (
+            f"{header} All {len(genes)} evaluated panel genes achieved >=20x clinical sequencing depth with no low-coverage exons detected."
+        )
+
+    return {
+        "available": True,
+        "panel_name": panel_name,
+        "panel_version": panel_version,
+        "summary": audit.get("summary", {}),
+        "low_gene_count": len(low_genes),
+        "borderline_gene_count": len(border_genes),
+        "affected_genes": affected_details,
+        "limitation_text": limitation_text,
+    }

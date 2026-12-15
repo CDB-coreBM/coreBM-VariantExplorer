@@ -1418,3 +1418,35 @@ body.is-resizing-sidebar {
 .hpo-chip-remove:hover {
   color: #dc2626;
 }
+
+/* =====================================================================
+   Sidebar Physical Divider (Case Views vs Global Reference Tools)
+   ===================================================================== */
+.sidebar-divider {
+  margin: 1rem 1rem 0.35rem 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.28);
+  list-style: none;
+  pointer-events: none;
+  user-select: none;
+}
+
+.sidebar-divider-label {
+  display: block;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #64748b;
+}
+
+.app-sidebar.sidebar-collapsed .sidebar-divider {
+  width: 32px;
+  margin: 0.85rem auto 0.35rem auto;
+  padding-top: 0;
+  border-top: 2px solid rgba(148, 163, 184, 0.32);
+}
+
+.app-sidebar.sidebar-collapsed .sidebar-divider-label {
+  display: none;
+}

@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.6.2] - 2026-12-15
+
+### Added
+- **Exon-Level ISO 15189 Panel Limitation Export (`GET /api/cases/<id>/panel_coverage_limitations`)**: Clicking **Export Panel Limitations to Report** now computes exact 1-bp MANE Select exon coverage for all suboptimal genes in the panel and exports a structured clinical limitation statement listing both affected genes (`Low <15x` and `Borderline 15–20x`) and the specific exons marked as **Low (`<15x`)** (with transcript ID, exon number, mean depth, min depth, and `% ≥20x`).
+
+### Changed
+- **Distinct Icon & Physical Separation for Clinical Dictionaries**: Updated the **Clinical Dictionaries** sidebar icon from `fa-book-medical` to `fa-book-open` (clearly distinct from `Clinical Report`'s `fa-file-medical`) and added a physical **Reference** divider separating case-specific analysis tabs from global reference consultation tools.
+
+---
+
 ## [1.6.1] - 2026-12-11
 
 ### Fixed

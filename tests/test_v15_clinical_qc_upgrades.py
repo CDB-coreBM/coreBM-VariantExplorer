@@ -323,3 +323,20 @@ def test_hpo_dictionary_and_variant_filtering(v15_env):
     assert "svHpoInput" in html
     assert "methHpoInput" in html
     assert "hpo_dictionary.js" in html
+    assert "sidebar-divider" in html
+    assert "fa-book-open" in html
+
+
+def test_panel_coverage_limitations_includes_low_exons(v15_env):
+    client = v15_env["client"]
+    cid = v15_env["case_id"]
+    pid = v15_env["panel_id"]
+    res = client.get(f"/api/cases/{cid}/panel_coverage_limitations?panel_id={pid}")
+    assert res.status_code == 200
+    data = res.get_json()
+    assert data["available"] is True
+    assert data["low_gene_count"] == 1
+    assert "BRCA1" in data["limitation_text"]
+    assert "Low-Coverage Exons" in data["limitation_text"]
+    brca1 = next(g for g in data["affected_genes"] if g["gene_symbol"] == "BRCA1")
+    assert len(brca1["low_exons"]) > 0
