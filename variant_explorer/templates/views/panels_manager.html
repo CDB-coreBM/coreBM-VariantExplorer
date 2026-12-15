@@ -1,4 +1,4 @@
-<!-- Dedicated Virtual Gene Panels Management & Consultation View (Global Reference) -->
+<!-- Dedicated Virtual Gene Panels Management & Consultation View (Global Reference - Light Clinical Theme) -->
 <div class="view-section" id="panels-view">
   <div class="case-summary-card">
     <div>
@@ -6,7 +6,7 @@
         <i class="fa-solid fa-layer-group" style="color: var(--clinical-blue);"></i> Virtual Gene Panels — Management &amp; Versioning
       </h3>
       <p style="font-size: 0.82rem; color: var(--text-muted);">
-        Consult, create, modify, version, and validate clinical Virtual Gene Panels with live HGNC symbol verification. Panels defined here are available read-only across SNVs, SVs, Methylation, and ISO 15189 Coverage Audits.
+        Consult, create, modify, version, and validate clinical Virtual Gene Panels with live HGNC / NCBI MANE symbol verification. Panels defined here are available read-only across SNVs, SVs, Methylation, and ISO 15189 Coverage Audits.
       </p>
     </div>
     <div style="display: flex; gap: 0.5rem; align-items: center;">
@@ -16,175 +16,163 @@
     </div>
   </div>
 
-  <!-- Full-Page Panel Workspace (Preserves all panel_manager.js IDs) -->
-  <div style="background: #0f172a; color: #f8fafc; border-radius: 10px; border: 1px solid #334155; padding: 1.25rem; box-shadow: var(--shadow-md);">
-    <div style="display: grid; grid-template-columns: 300px 1fr; gap: 1.25rem; min-height: 540px;">
+  <!-- Full-Page Light Clinical Workspace (No cramped inner scrollboxes) -->
+  <div style="display: grid; grid-template-columns: minmax(260px, 310px) 1fr; gap: 1rem; align-items: start;">
 
-      <!-- Left: Panel List -->
-      <div style="border-right: 1px solid #334155; padding-right: 1rem; display: flex; flex-direction: column; gap: 0.75rem;">
-        <div style="display: flex; justify-content: space-between; align-items: center;">
-          <span style="font-size: 0.8rem; font-weight: 700; color: #94a3b8; text-transform: uppercase;">Available Panels</span>
-        </div>
-
-        <div id="panelListContainer" style="display: flex; flex-direction: column; gap: 0.5rem; overflow-y: auto; max-height: 540px;">
-          <div style="text-align: center; color: #64748b; padding: 2rem 0;">Loading panels...</div>
-        </div>
+    <!-- Left: Panel List -->
+    <div class="filter-card" style="display: flex; flex-direction: column; gap: 0.65rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.45rem;">
+        <span style="font-size: 0.78rem; font-weight: 700; color: var(--primary-navy); text-transform: uppercase; letter-spacing: 0.04em;">Available Panels</span>
       </div>
 
-      <!-- Right: Active Panel Detail, Gene Chips & Versioning -->
-      <div id="panelDetailContainer" style="display: flex; flex-direction: column; gap: 1rem;">
-
-        <!-- Panel Header Summary -->
-        <div style="background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 1rem;">
-          <div style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 0.5rem;">
-            <div>
-              <h4 id="panelDetailName" style="font-size: 1.1rem; font-weight: 700; color: #38bdf8; margin: 0 0 0.25rem 0;">Select a Virtual Gene Panel</h4>
-              <div style="display: flex; gap: 0.5rem; align-items: center;">
-                <span id="panelDetailCategory" class="badge" style="background: #334155; color: #cbd5e1; font-size: 0.75rem;">Clinical</span>
-                <span id="panelDetailCode" style="font-family: monospace; font-size: 0.75rem; color: #94a3b8;">-</span>
-              </div>
-            </div>
-            <div style="text-align: right;">
-              <span id="panelActiveVersionBadge" class="badge badge-pathogenic" style="background: #0284c7; color: white; font-size: 0.82rem; font-weight: 700;">-</span>
-              <div id="panelActiveGeneCount" style="font-size: 0.78rem; color: #cbd5e1; margin-top: 0.25rem;">0 Curated Genes</div>
-            </div>
-          </div>
-          <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 0.5rem; padding-top: 0.5rem; border-top: 1px solid #334155;">
-            <p id="panelDetailDesc" style="font-size: 0.8rem; color: #cbd5e1; margin: 0; line-height: 1.4; flex: 1;">
-              Select a panel from the left to inspect or manage its curated gene list and version history.
-            </p>
-            <button id="deletePanelBtn" class="btn" style="padding: 0.25rem 0.65rem; font-size: 0.75rem; margin-left: 0.75rem; background: #dc2626; color: white; border: none; border-radius: 4px; cursor: pointer;" onclick="deleteCurrentPanel()" title="Permanently delete this gene panel">
-              <i class="fa-solid fa-trash"></i> Delete Panel
-            </button>
-          </div>
-        </div>
-
-        <!-- Interactive Gene Set Workspace -->
-        <div style="background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 1rem; flex: 1;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
-            <div style="display: flex; align-items: center; gap: 0.5rem;">
-              <strong style="font-size: 0.85rem; color: #f8fafc;"><i class="fa-solid fa-dna" style="color: #00a896;"></i> Genes in Working Panel:</strong>
-              <span id="workingGeneCountBadge" class="badge" style="background: #0f172a; color: #38bdf8;">0</span>
-            </div>
-            <input type="text" id="geneChipSearchInput" placeholder="Filter genes in panel..."
-                   style="background: #0f172a; border: 1px solid #334155; color: white; border-radius: 4px; padding: 0.25rem 0.5rem; font-size: 0.75rem; width: 190px;">
-          </div>
-
-          <div style="display: flex; gap: 0.5rem; margin-bottom: 0.5rem;">
-            <input type="text" id="addGeneInput" placeholder="Enter gene symbol(s) e.g. HBA1, HBA2, ATRX (comma/space separated)..."
-                   style="background: #0f172a; border: 1px solid #475569; color: #ffffff; border-radius: 6px; padding: 0.4rem 0.65rem; font-size: 0.82rem; flex: 1; text-transform: uppercase;">
-            <button class="btn btn-teal" style="padding: 0.4rem 0.85rem; font-size: 0.8rem;" onclick="addGenesToCurrentPanel()">
-              <i class="fa-solid fa-plus"></i> Add Genes
-            </button>
-          </div>
-          <div id="addGeneValidationFeedback" style="display: none; margin-bottom: 0.5rem; font-size: 0.75rem; border-radius: 4px; padding: 0.35rem 0.6rem;"></div>
-
-          <div id="geneChipsContainer" style="display: flex; flex-wrap: wrap; gap: 0.35rem; max-height: 220px; overflow-y: auto; padding: 0.55rem; background: #0f172a; border-radius: 6px; border: 1px solid #334155;">
-          </div>
-        </div>
-
-        <!-- Version Bumping & Publish Section -->
-        <div style="background: #1e293b; border: 1px solid #334155; border-radius: 8px; padding: 1rem;">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.6rem;">
-            <strong style="font-size: 0.85rem; color: #f8fafc;"><i class="fa-solid fa-code-commit" style="color: #f59e0b;"></i> Publish Version Bump (Audit Trail)</strong>
-            <button class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.72rem;" onclick="toggleVersionHistory()">
-              <i class="fa-solid fa-clock-rotate-left"></i> <span id="historyToggleText">View Version History</span>
-            </button>
-          </div>
-
-          <div style="display: grid; grid-template-columns: 100px 1fr 140px auto; gap: 0.5rem; align-items: center;">
-            <div>
-              <input type="text" id="bumpVersionStr" class="filter-control" placeholder="v1.1" style="width: 100%; font-size: 0.8rem; background: #0f172a; color: white;">
-            </div>
-            <div>
-              <input type="text" id="bumpChangelog" class="filter-control" placeholder="Changelog (e.g. Added HBA1/HBA2 for alpha-thalassemia analysis)..." style="width: 100%; font-size: 0.8rem; background: #0f172a; color: white;">
-            </div>
-            <div>
-              <input type="text" id="bumpAuthor" class="filter-control" placeholder="Author / Geneticist" style="width: 100%; font-size: 0.8rem; background: #0f172a; color: white;" value="Clinical Geneticist">
-            </div>
-            <div>
-              <button class="btn btn-primary" style="padding: 0.4rem 0.85rem; font-size: 0.8rem;" onclick="publishPanelVersionBump()">
-                <i class="fa-solid fa-floppy-disk"></i> Publish
-              </button>
-            </div>
-          </div>
-
-          <div id="versionHistoryContainer" style="display: none; margin-top: 0.75rem; border-top: 1px solid #334155; padding-top: 0.75rem;">
-            <table style="width: 100%; font-size: 0.75rem; border-collapse: collapse; color: #cbd5e1;">
-              <thead>
-                <tr style="border-bottom: 1px solid #334155; color: #94a3b8; text-align: left;">
-                  <th style="padding: 0.3rem;">Version</th>
-                  <th style="padding: 0.3rem;">Genes</th>
-                  <th style="padding: 0.3rem;">Changelog</th>
-                  <th style="padding: 0.3rem;">Author</th>
-                  <th style="padding: 0.3rem;">Status</th>
-                </tr>
-              </thead>
-              <tbody id="versionHistoryTbody"></tbody>
-            </table>
-          </div>
-        </div>
+      <div id="panelListContainer" style="display: flex; flex-direction: column; gap: 0.5rem;">
+        <div style="text-align: center; color: #64748b; padding: 1.5rem 0;">Loading panels...</div>
       </div>
-
-      <!-- Right Alt: Create New Custom Panel Form (Hidden by default) -->
-      <div id="newPanelFormContainer" style="display: none; flex-direction: column; gap: 0.9rem; background: #1e293b; padding: 1.25rem; border-radius: 8px; border: 1px solid #334155;">
-        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #334155; padding-bottom: 0.5rem;">
-          <h4 style="color: #38bdf8; margin: 0; font-size: 1.05rem;"><i class="fa-solid fa-plus-circle"></i> Create New Clinical Gene Panel</h4>
-          <button class="btn btn-secondary" style="padding: 0.2rem 0.5rem; font-size: 0.75rem;" onclick="hideNewPanelForm()">Cancel</button>
-        </div>
-
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
-          <div>
-            <label class="filter-label">Panel Name *</label>
-            <input type="text" id="newPanelName" class="filter-control" style="width: 100%; background: #0f172a; color: white;" placeholder="e.g. Hereditary Ataxia & Paraplegia">
-          </div>
-          <div>
-            <label class="filter-label">Unique Panel Code *</label>
-            <input type="text" id="newPanelCode" class="filter-control" style="width: 100%; background: #0f172a; color: white; text-transform: uppercase;" placeholder="e.g. ATAXIA_CORE">
-          </div>
-        </div>
-
-        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
-          <div>
-            <label class="filter-label">Clinical Category</label>
-            <select id="newPanelCategory" class="filter-control" style="width: 100%; background: #0f172a; color: white;">
-              <option value="Hereditary Oncology">Hereditary Oncology</option>
-              <option value="Neurology & Neurogenetics">Neurology &amp; Neurogenetics</option>
-              <option value="Cardiology">Cardiology</option>
-              <option value="Hematology">Hematology</option>
-              <option value="Pharmacogenomics">Pharmacogenomics</option>
-              <option value="Rare Disease / Pediatric">Rare Disease / Pediatric</option>
-              <option value="Clinical Genetics">Clinical Genetics</option>
-            </select>
-          </div>
-          <div>
-            <label class="filter-label">Initial Version</label>
-            <input type="text" id="newPanelVersion" class="filter-control" style="width: 100%; background: #0f172a; color: white;" value="v1.0">
-          </div>
-        </div>
-
-        <div>
-          <label class="filter-label">Panel Description</label>
-          <input type="text" id="newPanelDesc" class="filter-control" style="width: 100%; background: #0f172a; color: white;" placeholder="Clinical indication, guidelines, and diagnostic scope...">
-        </div>
-
-        <div>
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem;">
-            <label class="filter-label" style="margin: 0;">Initial Gene List (Comma or space separated HGNC gene symbols) *</label>
-            <button type="button" class="btn btn-secondary" style="padding: 0.2rem 0.6rem; font-size: 0.72rem;" onclick="validateNewPanelGenes()">
-              <i class="fa-solid fa-check-double" style="color: #38bdf8;"></i> Validate Symbols
-            </button>
-          </div>
-          <textarea id="newPanelGenes" class="filter-control" rows="4" style="width: 100%; background: #0f172a; color: white; text-transform: uppercase; font-family: monospace;" placeholder="FXN, ATXN1, ATXN2, ATXN3, CACNA1A, SPG7, SETX..." oninput="debounceValidateNewPanelGenes()"></textarea>
-          <div id="newPanelGeneValidationStatus" style="display: none; margin-top: 0.5rem; border-radius: 6px; font-size: 0.78rem; padding: 0.6rem 0.75rem; border: 1px solid #334155;"></div>
-        </div>
-
-        <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.5rem;">
-          <button class="btn btn-secondary" onclick="hideNewPanelForm()">Cancel</button>
-          <button class="btn btn-teal" onclick="submitCreateNewPanel()"><i class="fa-solid fa-check"></i> Create Panel</button>
-        </div>
-      </div>
-
     </div>
+
+    <!-- Right: Active Panel Detail, Gene Chips & Versioning -->
+    <div id="panelDetailContainer" style="display: flex; flex-direction: column; gap: 1rem;">
+
+      <!-- Panel Header Summary -->
+      <div class="filter-card">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; margin-bottom: 0.5rem;">
+          <div>
+            <h4 id="panelDetailName" style="font-size: 1.1rem; font-weight: 700; color: var(--primary-navy); margin: 0 0 0.25rem 0;">Select a Virtual Gene Panel</h4>
+            <div style="display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap;">
+              <span id="panelDetailCategory" class="badge" style="background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; font-size: 0.74rem;">Clinical</span>
+              <span id="panelDetailCode" style="font-family: monospace; font-size: 0.76rem; color: #475569;">-</span>
+            </div>
+          </div>
+          <div style="text-align: right;">
+            <span id="panelActiveVersionBadge" class="badge" style="background: #0072ce; color: #ffffff; font-size: 0.8rem; font-weight: 700;">-</span>
+            <div id="panelActiveGeneCount" style="font-size: 0.78rem; color: #475569; margin-top: 0.25rem; font-weight: 600;">0 Curated Genes</div>
+          </div>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 0.5rem; padding-top: 0.55rem; border-top: 1px solid var(--border-color); gap: 0.75rem;">
+          <p id="panelDetailDesc" style="font-size: 0.82rem; color: #475569; margin: 0; line-height: 1.45; flex: 1;">
+            Select a panel from the left to inspect or manage its curated gene list and version history.
+          </p>
+          <button id="deletePanelBtn" class="btn" style="padding: 0.28rem 0.65rem; font-size: 0.76rem; background: #fee2e2; color: #b91c1c; border: 1px solid #fca5a5; border-radius: 6px; cursor: pointer; font-weight: 600;" onclick="deleteCurrentPanel()" title="Permanently delete this gene panel">
+            <i class="fa-solid fa-trash-can"></i> Delete Panel
+          </button>
+        </div>
+      </div>
+
+      <!-- Interactive Gene Set Workspace -->
+      <div class="filter-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
+          <div style="display: flex; align-items: center; gap: 0.5rem;">
+            <strong style="font-size: 0.88rem; color: var(--primary-navy);"><i class="fa-solid fa-dna" style="color: var(--medical-teal);"></i> Genes in Working Panel:</strong>
+            <span id="workingGeneCountBadge" class="badge" style="background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;">0</span>
+          </div>
+          <input type="text" id="geneChipSearchInput" class="filter-control" placeholder="Filter genes in panel..." style="width: 210px; font-size: 0.8rem;">
+        </div>
+
+        <div style="display: flex; gap: 0.5rem; margin-bottom: 0.55rem;">
+          <input type="text" id="addGeneInput" class="filter-control" placeholder="Enter gene symbol(s) e.g. HBA1, HBA2, ATRX (comma/space separated)..." style="flex: 1; text-transform: uppercase; font-family: monospace;">
+          <button class="btn btn-teal" style="padding: 0.4rem 0.85rem; font-size: 0.8rem;" onclick="addGenesToCurrentPanel()">
+            <i class="fa-solid fa-plus"></i> Add Genes
+          </button>
+        </div>
+        <div id="addGeneValidationFeedback" style="display: none; margin-bottom: 0.55rem; font-size: 0.78rem; border-radius: 6px; padding: 0.45rem 0.65rem;"></div>
+
+        <div id="geneChipsContainer" style="display: flex; flex-wrap: wrap; gap: 0.38rem; padding: 0.65rem; background: #f8fafc; border-radius: 6px; border: 1px solid #e2e8f0;">
+        </div>
+      </div>
+
+      <!-- Version Bumping & Publish Section -->
+      <div class="filter-card">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.65rem; flex-wrap: wrap; gap: 0.5rem;">
+          <strong style="font-size: 0.88rem; color: var(--primary-navy);"><i class="fa-solid fa-code-commit" style="color: #d97706;"></i> Publish Version Bump (Audit Trail)</strong>
+          <button class="btn btn-secondary" style="padding: 0.25rem 0.6rem; font-size: 0.75rem;" onclick="toggleVersionHistory()">
+            <i class="fa-solid fa-clock-rotate-left"></i> <span id="historyToggleText">View Version History</span>
+          </button>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 110px 1fr 160px auto; gap: 0.5rem; align-items: center;">
+          <input type="text" id="bumpVersionStr" class="filter-control" placeholder="v1.1" style="width: 100%; font-size: 0.82rem;">
+          <input type="text" id="bumpChangelog" class="filter-control" placeholder="Changelog (e.g. Added HBA1/HBA2 for alpha-thalassemia analysis)..." style="width: 100%; font-size: 0.82rem;">
+          <input type="text" id="bumpAuthor" class="filter-control" placeholder="Author / Geneticist" style="width: 100%; font-size: 0.82rem;" value="Clinical Geneticist">
+          <button class="btn btn-primary" style="padding: 0.42rem 0.9rem; font-size: 0.82rem;" onclick="publishPanelVersionBump()">
+            <i class="fa-solid fa-floppy-disk"></i> Publish
+          </button>
+        </div>
+
+        <div id="versionHistoryContainer" style="display: none; margin-top: 0.85rem; border-top: 1px solid var(--border-color); padding-top: 0.75rem;">
+          <table class="clinic-table" style="font-size: 0.8rem; margin: 0;">
+            <thead>
+              <tr>
+                <th>Version</th>
+                <th>Genes</th>
+                <th>Changelog</th>
+                <th>Author</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="versionHistoryTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Alt: Create New Custom Panel Form (Hidden by default) -->
+    <div id="newPanelFormContainer" class="filter-card" style="display: none; flex-direction: column; gap: 0.9rem;">
+      <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border-color); padding-bottom: 0.55rem;">
+        <h4 style="color: var(--primary-navy); margin: 0; font-size: 1.05rem;"><i class="fa-solid fa-plus-circle" style="color: var(--clinical-blue);"></i> Create New Clinical Gene Panel</h4>
+        <button class="btn btn-secondary" style="padding: 0.25rem 0.6rem; font-size: 0.78rem;" onclick="hideNewPanelForm()">Cancel</button>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+        <div>
+          <label class="filter-label">Panel Name *</label>
+          <input type="text" id="newPanelName" class="filter-control" style="width: 100%;" placeholder="e.g. Hereditary Ataxia & Paraplegia">
+        </div>
+        <div>
+          <label class="filter-label">Unique Panel Code *</label>
+          <input type="text" id="newPanelCode" class="filter-control" style="width: 100%; text-transform: uppercase; font-family: monospace;" placeholder="e.g. ATAXIA_CORE">
+        </div>
+      </div>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+        <div>
+          <label class="filter-label">Clinical Category</label>
+          <select id="newPanelCategory" class="filter-control" style="width: 100%;">
+            <option value="Hereditary Oncology">Hereditary Oncology</option>
+            <option value="Neurology & Neurogenetics">Neurology &amp; Neurogenetics</option>
+            <option value="Cardiology">Cardiology</option>
+            <option value="Hematology">Hematology</option>
+            <option value="Pharmacogenomics">Pharmacogenomics</option>
+            <option value="Rare Disease / Pediatric">Rare Disease / Pediatric</option>
+            <option value="Clinical Genetics">Clinical Genetics</option>
+          </select>
+        </div>
+        <div>
+          <label class="filter-label">Initial Version</label>
+          <input type="text" id="newPanelVersion" class="filter-control" style="width: 100%;" value="v1.0">
+        </div>
+      </div>
+
+      <div>
+        <label class="filter-label">Panel Description</label>
+        <input type="text" id="newPanelDesc" class="filter-control" style="width: 100%;" placeholder="Clinical indication, guidelines, and diagnostic scope...">
+      </div>
+
+      <div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.35rem;">
+          <label class="filter-label" style="margin: 0;">Initial Gene List (Comma or space separated HGNC gene symbols) *</label>
+          <button type="button" class="btn btn-secondary" style="padding: 0.25rem 0.65rem; font-size: 0.76rem;" onclick="validateNewPanelGenes()">
+            <i class="fa-solid fa-check-double" style="color: var(--clinical-blue);"></i> Validate Symbols
+          </button>
+        </div>
+        <textarea id="newPanelGenes" class="filter-control" rows="5" style="width: 100%; text-transform: uppercase; font-family: monospace;" placeholder="FXN, ATXN1, ATXN2, ATXN3, CACNA1A, SPG7, SETX..." oninput="debounceValidateNewPanelGenes()"></textarea>
+        <div id="newPanelGeneValidationStatus" style="display: none; margin-top: 0.55rem; border-radius: 6px; font-size: 0.8rem; padding: 0.65rem 0.8rem;"></div>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; gap: 0.5rem; margin-top: 0.25rem;">
+        <button class="btn btn-secondary" onclick="hideNewPanelForm()">Cancel</button>
+        <button class="btn btn-teal" onclick="submitCreateNewPanel()"><i class="fa-solid fa-check"></i> Create Panel</button>
+      </div>
+    </div>
+
   </div>
 </div>

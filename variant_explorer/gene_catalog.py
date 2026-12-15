@@ -291,11 +291,18 @@ class GeneCatalog:
         return self._catalog.get(symbol.strip().upper())
 
     def validate_genes(self, symbols: List[str]) -> Dict[str, Any]:
-        """Validates a list of gene symbols against the catalog, providing suggestions for invalid ones."""
+        """Validates a list of gene symbols against the clinical catalog + full NCBI MANE v1.5 human gene set."""
         import difflib
         valid_items = []
         invalid_items = []
-        all_keys = list(self._catalog.keys())
+        try:
+            from .clinical_analytics import _load_mane_local_catalog
+            mane_genes = _load_mane_local_catalog()
+        except Exception:
+            mane_genes = {}
+
+        all_keys_set = set(self._catalog.keys()) | set(mane_genes.keys())
+        all_keys = sorted(all_keys_set)
 
         for raw_sym in symbols:
             s = str(raw_sym).strip().upper()
@@ -305,13 +312,21 @@ class GeneCatalog:
                 entry = dict(self._catalog[s])
                 entry["valid"] = True
                 valid_items.append(entry)
+            elif s in mane_genes:
+                chrom = mane_genes[s][0]
+                valid_items.append({
+                    "symbol": s,
+                    "chrom": chrom,
+                    "source": "NCBI MANE GRCh38 v1.5 (HGNC)",
+                    "valid": True,
+                })
             else:
-                matches = difflib.get_close_matches(s, all_keys, n=2, cutoff=0.7)
+                matches = difflib.get_close_matches(s, all_keys, n=3, cutoff=0.7)
                 invalid_items.append({
                     "symbol": s,
                     "valid": False,
                     "suggestions": matches,
-                    "error": f"Symbol '{s}' is not recognized in approved clinical gene catalog"
+                    "error": f"Symbol '{s}' is not recognized in approved HGNC / MANE gene catalog"
                 })
 
         return {

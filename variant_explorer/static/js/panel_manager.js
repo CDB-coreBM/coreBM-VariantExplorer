@@ -99,14 +99,14 @@ function renderPanelList() {
     const isSelected = activePanelData && activePanelData.id === p.id;
     return `
       <div onclick="selectPanelInModal(${p.id})" 
-           style="background: ${isSelected ? '#1e293b' : '#0b1329'}; border: 1px solid ${isSelected ? '#38bdf8' : '#334155'}; border-radius: 6px; padding: 0.6rem 0.75rem; cursor: pointer; transition: all 0.15s ease;">
+           style="background: ${isSelected ? '#eff6ff' : '#f8fafc'}; border: 1px solid ${isSelected ? '#0072ce' : '#e2e8f0'}; border-left: 3px solid ${isSelected ? '#0072ce' : 'transparent'}; border-radius: 6px; padding: 0.6rem 0.75rem; cursor: pointer; transition: all 0.15s ease;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.25rem;">
-          <strong style="font-size: 0.82rem; color: ${isSelected ? '#38bdf8' : '#f8fafc'};">${p.name}</strong>
+          <strong style="font-size: 0.84rem; color: ${isSelected ? '#0b2545' : '#1e293b'};">${p.name}</strong>
         </div>
         <div style="display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap;">
-          <span class="badge" style="background: #334155; font-size: 0.7rem; color: #94a3b8;">${p.code}</span>
-          <span class="badge" style="background: #0284c7; font-size: 0.7rem; color: white;">${p.version_str || 'v1.0'}</span>
-          <span style="font-size: 0.72rem; color: #94a3b8; margin-left: auto;">${p.gene_count || 0} genes</span>
+          <span class="badge" style="background: #ffffff; border: 1px solid #cbd5e1; font-size: 0.7rem; color: #475569; font-family: monospace;">${p.code}</span>
+          <span class="badge" style="background: #0072ce; font-size: 0.7rem; color: #ffffff;">${p.version_str || 'v1.0'}</span>
+          <span style="font-size: 0.72rem; color: #475569; font-weight: 600; margin-left: auto;">${p.gene_count || 0} genes</span>
         </div>
       </div>
     `;
@@ -181,10 +181,10 @@ function renderWorkingGeneChips(filterText = '') {
 
   container.innerHTML = filtered.map((gene) => {
     return `
-      <span style="display: inline-flex; align-items: center; gap: 0.35rem; background: #1e293b; border: 1px solid #475569; color: #f8fafc; font-size: 0.78rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 4px;">
+      <span style="display: inline-flex; align-items: center; gap: 0.35rem; background: #ffffff; border: 1px solid #cbd5e1; color: #0b2545; font-family: monospace; font-size: 0.78rem; font-weight: 600; padding: 0.2rem 0.5rem; border-radius: 4px;">
         ${gene}
-        <i class="fa-solid fa-xmark" style="cursor: pointer; color: #94a3b8; font-size: 0.75rem; transition: color 0.15s;" 
-           onmouseover="this.style.color='#ef4444'" onmouseout="this.style.color='#94a3b8'"
+        <i class="fa-solid fa-xmark" style="cursor: pointer; color: #64748b; font-size: 0.75rem; transition: color 0.15s;" 
+           onmouseover="this.style.color='#dc2626'" onmouseout="this.style.color='#64748b'"
            onclick="removeGeneFromWorkingSet('${gene}')" title="Remove ${gene}"></i>
       </span>
     `;
@@ -200,7 +200,7 @@ async function validateGenesApi(genes) {
     });
     if (!res.ok) return null;
     const json = await res.json();
-    return json.data || null;
+    return json.data || json || null;
   } catch (e) {
     console.error('Validation request failed:', e);
     return null;
@@ -221,9 +221,9 @@ async function addGenesToCurrentPanel() {
   if (valResult && valResult.invalid_count > 0 && feedbackEl) {
     const invNames = valResult.invalid_genes.map((ig) => ig.symbol).join(', ');
     feedbackEl.style.display = 'block';
-    feedbackEl.style.background = 'rgba(239, 68, 68, 0.15)';
-    feedbackEl.style.border = '1px solid #ef4444';
-    feedbackEl.style.color = '#fca5a5';
+    feedbackEl.style.background = '#fef2f2';
+    feedbackEl.style.border = '1px solid #fca5a5';
+    feedbackEl.style.color = '#991b1b';
     feedbackEl.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i> Warning: Unrecognized gene symbol(s): <strong>${invNames}</strong>.`;
   } else if (feedbackEl) {
     feedbackEl.style.display = 'none';
@@ -410,10 +410,10 @@ async function validateNewPanelGenes() {
   }
 
   statusEl.style.display = 'block';
-  statusEl.style.background = '#0f172a';
-  statusEl.style.border = '1px solid #334155';
-  statusEl.style.color = '#94a3b8';
-  statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Validating gene symbols against HGNC catalog...';
+  statusEl.style.background = '#f8fafc';
+  statusEl.style.border = '1px solid #cbd5e1';
+  statusEl.style.color = '#475569';
+  statusEl.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Validating gene symbols against HGNC / MANE catalog...';
 
   const valData = await validateGenesApi(symbols);
   if (!valData) {
@@ -422,30 +422,30 @@ async function validateNewPanelGenes() {
   }
 
   if (valData.invalid_count === 0) {
-    statusEl.style.background = 'rgba(34, 197, 94, 0.12)';
-    statusEl.style.border = '1px solid #16a34a';
-    statusEl.style.color = '#86efac';
+    statusEl.style.background = '#f0fdf4';
+    statusEl.style.border = '1px solid #86efac';
+    statusEl.style.color = '#166534';
     statusEl.innerHTML = `
       <div style="display: flex; align-items: center; gap: 0.5rem;">
-        <i class="fa-solid fa-circle-check" style="color: #22c55e; font-size: 1rem;"></i>
+        <i class="fa-solid fa-circle-check" style="color: #16a34a; font-size: 1rem;"></i>
         <div>
-          <strong>Validation Passed:</strong> All ${valData.valid_count} gene symbol(s) are approved in the clinical catalog.
+          <strong>Validation Passed:</strong> All ${valData.valid_count} gene symbol(s) are approved in the HGNC / MANE clinical catalog.
         </div>
       </div>
     `;
   } else {
-    statusEl.style.background = 'rgba(239, 68, 68, 0.12)';
-    statusEl.style.border = '1px solid #dc2626';
-    statusEl.style.color = '#fca5a5';
+    statusEl.style.background = '#fef2f2';
+    statusEl.style.border = '1px solid #fca5a5';
+    statusEl.style.color = '#991b1b';
 
     const invalidItemsHtml = valData.invalid_genes.map((inv) => {
       let suggHtml = '';
       if (inv.suggestions && inv.suggestions.length > 0) {
         suggHtml = inv.suggestions.map((s) => 
-          `<button type="button" class="btn btn-secondary" style="padding: 0.1rem 0.4rem; font-size: 0.72rem; color: #38bdf8; margin-left: 0.25rem;" onclick="replacePanelGeneSymbol('${inv.symbol}', '${s}')">Use ${s}</button>`
+          `<button type="button" class="btn btn-secondary" style="padding: 0.12rem 0.45rem; font-size: 0.72rem; color: #0072ce; margin-left: 0.25rem;" onclick="replacePanelGeneSymbol('${inv.symbol}', '${s}')">Use ${s}</button>`
         ).join('');
       }
-      return `<li style="margin-top: 0.25rem;"><span class="badge" style="background: #ef4444; color: white;">${inv.symbol}</span> ${suggHtml ? `&rarr; Suggested: ${suggHtml}` : '<span style="color: #94a3b8; font-size: 0.72rem;">(No close match found)</span>'}</li>`;
+      return `<li style="margin-top: 0.3rem;"><span class="badge" style="background: #dc2626; color: white;">${inv.symbol}</span> ${suggHtml ? `&rarr; Suggested: ${suggHtml}` : '<span style="color: #64748b; font-size: 0.74rem;">(No close match found)</span>'}</li>`;
     }).join('');
 
     statusEl.innerHTML = `

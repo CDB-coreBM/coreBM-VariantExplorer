@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.6.5] - 2026-12-15
+
+### Fixed
+- **Virtual Gene Panel Symbol Validation (`validateGenesApi`)**: Fixed response unwrapping bug (`json.data || json`) in `panel_manager.js` that caused **Validate Symbols** to silently return `null` on invalid symbols (e.g. `BRACA5`). Augmented `gene_catalog.validate_genes()` with the bundled 19,229 NCBI MANE v1.5 human gene catalog so all official HGNC/MANE symbols validate accurately while typos display one-click fuzzy suggestions (`Use BRCA2`, `Use BRCA1`).
+
+### Changed
+- **Full-Page Light Clinical Theme for Virtual Gene Panels (`panels-view`)**: Converted the **Virtual Gene Panels** workspace (`panels_manager.html` and `panel_manager.js`) from the legacy dark modal theme to the crisp light clinical theme matching all other central views, and removed cramped inner scroll containers so the page expands naturally across the full viewport.
+
+---
+
 ## [1.6.4] - 2026-12-15
 
 ### Performance
