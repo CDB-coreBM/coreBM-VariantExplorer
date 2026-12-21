@@ -26,6 +26,12 @@ def create_app(db_path: Optional[str] = None) -> Flask:
     # Ensure database schema exists
     init_db(db_path)
 
+    try:
+        from corebm_kit import register_corebm_kit
+        register_corebm_kit(app, title="coreBM Variant Explorer", version="1.5")
+    except ImportError:
+        pass
+
     _snv_case_stats_cache = {}
     _import_jobs: Dict[str, Dict[str, Any]] = {}
     _import_jobs_lock = threading.Lock()

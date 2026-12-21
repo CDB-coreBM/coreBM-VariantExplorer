@@ -12,11 +12,15 @@ DEFAULT_DB_PATH = os.path.join(BASE_DIR, "variant_explorer.db")
 def get_db_connection(db_path: Optional[str] = None) -> sqlite3.Connection:
     """Returns an optimized SQLite connection with dictionary row access and WAL mode."""
     target_path = db_path or os.environ.get("VARIANT_EXPLORER_DB", DEFAULT_DB_PATH)
-    conn = sqlite3.connect(target_path, timeout=30.0)
-    conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL;")
+    try:
+        from corebm_kit import get_sqlite_connection
+        conn = get_sqlite_connection(target_path)
+    except ImportError:
+        conn = sqlite3.connect(target_path, timeout=30.0)
+        conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA journal_mode=WAL;")
+        conn.execute("PRAGMA foreign_keys=ON;")
     conn.execute("PRAGMA synchronous=NORMAL;")
-    conn.execute("PRAGMA foreign_keys=ON;")
     conn.execute("PRAGMA cache_size = -64000;")  # 64MB cache
     return conn
 

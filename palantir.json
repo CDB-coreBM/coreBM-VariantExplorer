@@ -1,0 +1,15 @@
+{
+  "id": "variant-explorer",
+  "name": "coreBM Variant Explorer",
+  "description": "Explorador clínico Long-Read (Oxford Nanopore) de variantes SNV, SV y metilación.",
+  "workspace": "work",
+  "category": "Bioinformática",
+  "icon": "🔬",
+  "port": 8005,
+  "command": [
+    "{python}",
+    "run_server.py",
+    "--port",
+    "{port}"
+  ]
+}
