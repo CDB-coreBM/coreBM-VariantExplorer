@@ -9,7 +9,7 @@ import time
 import uuid
 from typing import Dict, Any, Optional
 from flask import Flask, request, jsonify, render_template, Response, abort
-from .models import init_db, get_db_connection
+from .models import init_db, get_db_connection, get_data_store_dir
 from .sample_manager import (
     create_case, ingest_snv_vcf, ingest_sv_vcf,
     ingest_methylation_bed, get_case_summary
@@ -779,11 +779,12 @@ def create_app(db_path: Optional[str] = None) -> Flask:
         except ValueError:
             return jsonify({"status": "error", "message": "start and end must be integers"}), 400
 
+        data_store_dir = get_data_store_dir()
         file_map = {
-            "wgs_snv": "data_store/samples/HG002/HG002_GRCh38_1_22_v4.2.1_benchmark.vcf.gz",
-            "wgs_sv": "data_store/samples/HG002/HG002_SVs_Tier1_v0.6.vcf.gz",
-            "cmrg_snv": "data_store/samples/HG002/HG002_CMRG_smallvar.vcf.gz",
-            "cmrg_sv": "data_store/samples/HG002/HG002_CMRG_SV.vcf.gz"
+            "wgs_snv": os.path.join(data_store_dir, "samples", "HG002", "HG002_GRCh38_1_22_v4.2.1_benchmark.vcf.gz"),
+            "wgs_sv": os.path.join(data_store_dir, "samples", "HG002", "HG002_SVs_Tier1_v0.6.vcf.gz"),
+            "cmrg_snv": os.path.join(data_store_dir, "samples", "HG002", "HG002_CMRG_smallvar.vcf.gz"),
+            "cmrg_sv": os.path.join(data_store_dir, "samples", "HG002", "HG002_CMRG_SV.vcf.gz"),
         }
 
         vcf_rel_path = file_map.get(vcf_type)
@@ -2255,9 +2256,13 @@ def create_app(db_path: Optional[str] = None) -> Flask:
     @app.route("/api/stream/files/<path:file_path>", methods=["GET"])
     def stream_file(file_path: str):
         safe_base = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-        
-        # Support both absolute system paths (e.g. /playground/...) and workspace relative paths
+        data_store_dir = os.path.abspath(get_data_store_dir())
+
+        # Support external data_store, absolute system paths (e.g. /playground/...), and workspace relative paths
         candidates = []
+        rel_norm = file_path.lstrip("/").replace("\\", "/")
+        if rel_norm.startswith("data_store/"):
+            candidates.append(os.path.abspath(os.path.join(data_store_dir, rel_norm[len("data_store/"):])))
         if file_path.startswith("/"):
             candidates.append(os.path.abspath(file_path))
         else:
@@ -2292,17 +2297,23 @@ def create_app(db_path: Optional[str] = None) -> Flask:
             abort(403, description=f"File format '{ext}' is not authorized for streaming.")
 
         # Check authorization:
-        # 1. Within workspace in allowed directories
+        # 1. Within external data_store_dir or workspace allowed directories
         is_authorized = False
         try:
-            common = os.path.commonpath([safe_base, requested_path])
-            if common == safe_base:
-                rel_path = os.path.relpath(requested_path, safe_base).replace("\\", "/")
-                allowed_dirs = ("data_store/", "example_data/", "variant_explorer/static/vendor/")
-                if any(rel_path.startswith(d) for d in allowed_dirs):
-                    is_authorized = True
+            if os.path.commonpath([data_store_dir, requested_path]) == data_store_dir:
+                is_authorized = True
         except ValueError:
             pass
+        if not is_authorized:
+            try:
+                common = os.path.commonpath([safe_base, requested_path])
+                if common == safe_base:
+                    rel_path = os.path.relpath(requested_path, safe_base).replace("\\", "/")
+                    allowed_dirs = ("data_store/", "example_data/", "variant_explorer/static/vendor/")
+                    if any(rel_path.startswith(d) for d in allowed_dirs):
+                        is_authorized = True
+            except ValueError:
+                pass
 
         # 2. Or registered in sample_files table (exact normalized path match only)
         if not is_authorized:
@@ -2314,9 +2325,15 @@ def create_app(db_path: Optional[str] = None) -> Flask:
                 for reg_p in (row["file_path"], row["index_path"]):
                     if not reg_p:
                         continue
-                    abs_reg = reg_p if os.path.isabs(reg_p) else os.path.join(safe_base, reg_p)
-                    if os.path.abspath(abs_reg) == os.path.abspath(requested_path) or os.path.realpath(abs_reg) == norm_req:
-                        is_authorized = True
+                    reg_candidates = [reg_p if os.path.isabs(reg_p) else os.path.join(safe_base, reg_p)]
+                    reg_norm = reg_p.lstrip("/").replace("\\", "/")
+                    if not os.path.isabs(reg_p) and reg_norm.startswith("data_store/"):
+                        reg_candidates.append(os.path.join(data_store_dir, reg_norm[len("data_store/"):]))
+                    for abs_reg in reg_candidates:
+                        if os.path.abspath(abs_reg) == os.path.abspath(requested_path) or os.path.realpath(abs_reg) == norm_req:
+                            is_authorized = True
+                            break
+                    if is_authorized:
                         break
                 if is_authorized:
                     break

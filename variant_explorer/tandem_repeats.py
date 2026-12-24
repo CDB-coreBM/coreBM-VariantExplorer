@@ -89,14 +89,17 @@ class TandemRepeatEngine:
 
         base_dir = Path(__file__).resolve().parent
         project_root = base_dir.parent
+        from .models import get_data_store_dir
+        external_store = Path(get_data_store_dir())
 
-        user_tsv = project_root / "data_store" / "str_clinical_rules.tsv"
-        if user_tsv.exists():
-            return str(user_tsv)
+        for store_dir in (external_store, project_root / "data_store"):
+            user_tsv = store_dir / "str_clinical_rules.tsv"
+            if user_tsv.exists():
+                return str(user_tsv)
 
-        user_json = project_root / "data_store" / "tandem_repeat_catalog.json"
-        if user_json.exists():
-            return str(user_json)
+            user_json = store_dir / "tandem_repeat_catalog.json"
+            if user_json.exists():
+                return str(user_json)
 
         default_tsv = base_dir / "data" / "str_clinical_rules.tsv"
         if default_tsv.exists():

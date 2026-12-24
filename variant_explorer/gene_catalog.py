@@ -113,9 +113,14 @@ class GeneCatalog:
             }
 
         # 2. Ingest CMRG benchmark BED
+        from .models import get_data_store_dir
         bed_path = os.path.join(
-            os.path.dirname(__file__), "..", "data_store", "samples", "HG002", "GRCh38_CMRG_benchmark_gene_coordinates.bed"
+            get_data_store_dir(), "samples", "HG002", "GRCh38_CMRG_benchmark_gene_coordinates.bed"
         )
+        if not os.path.exists(bed_path):
+            bed_path = os.path.join(
+                os.path.dirname(__file__), "..", "data_store", "samples", "HG002", "GRCh38_CMRG_benchmark_gene_coordinates.bed"
+            )
         if os.path.exists(bed_path):
             try:
                 with open(bed_path, "r") as f:

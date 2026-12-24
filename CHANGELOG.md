@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [Unreleased] - 2026-12-24
+
+### Changed
+- **External Data Directory Resolution (`variant_explorer/models.py`):** Added `get_data_dir()`, `get_data_store_dir()` (`VARIANT_EXPLORER_DATA_DIR`), and `get_default_db_path()` (`VARIANT_EXPLORER_DB`), defaulting to `/data/palantir_apps/variant_explorer` when present.
+- **External `data_store/` Path Support (`variant_explorer/app.py`, `igv_manager.py`, `sample_manager.py`, `tandem_repeats.py`, `gene_catalog.py`, `tests/test_hg002_and_visualizers.py`):** Resolved `data_store/` assets, `/api/stream/files/`, `/api/variants/wgs/query`, and IGV coverage tracks from `get_data_store_dir()`.
+- **Git Hygiene (`.gitignore`):** Untracked runtime `variant_explorer.db` and `data_store/` binaries from Git and added `*.db`, `*.db-wal`, `*.db-shm`, and `data_store/` to `.gitignore`.
+
+---
+
 ## [1.6.5] - 2026-12-15
 
 ### Fixed

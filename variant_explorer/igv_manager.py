@@ -233,7 +233,21 @@ def calculate_dynamic_coverage(
         db_conn = get_db_connection()
         close_at_end = True
 
-    from .models import get_sample_file_by_type
+    from .models import get_data_store_dir, get_sample_file_by_type
+
+    def _resolve_align_path(raw_p: Optional[str]) -> Optional[str]:
+        if not raw_p:
+            return None
+        if os.path.isabs(raw_p):
+            return raw_p
+        norm = raw_p.lstrip("/").replace("\\", "/")
+        if norm.startswith("data_store/"):
+            ext_cand = os.path.join(get_data_store_dir(), norm[len("data_store/"):])
+            if os.path.exists(ext_cand):
+                return ext_cand
+        safe_base = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+        return os.path.join(safe_base, raw_p)
+
     align_record = get_sample_file_by_type(case_id, "bam", db_conn=db_conn)
     is_cram = False
     if not align_record or not align_record.get("file_path"):
@@ -246,17 +260,11 @@ def calculate_dynamic_coverage(
         return []
 
     ref_record = get_sample_file_by_type(case_id, "reference_fasta", db_conn=db_conn) if is_cram else None
-    ref_path = ref_record.get("file_path") if ref_record else None
-    if ref_path and not os.path.isabs(ref_path):
-        safe_base = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-        ref_path = os.path.join(safe_base, ref_path)
+    ref_path = _resolve_align_path(ref_record.get("file_path")) if ref_record else None
     if ref_path and not os.path.isfile(ref_path):
         ref_path = None
 
-    bam_path = align_record["file_path"]
-    if not os.path.isabs(bam_path):
-        safe_base = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-        bam_path = os.path.join(safe_base, bam_path)
+    bam_path = _resolve_align_path(align_record["file_path"]) or ""
 
     if not os.path.isfile(bam_path):
         if close_at_end:

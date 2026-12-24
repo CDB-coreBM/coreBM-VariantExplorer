@@ -376,12 +376,13 @@ def ingest_sample(
             for ftype, fpath, ipath in hg002_files:
                 add_sample_file(case_db_id, ftype, fpath, ipath, sample_name="HG002", analysis_type="CMRG_Benchmark", db_conn=db_conn)
 
-        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-        cmrg_sv = os.path.join(base_dir, "data_store", "samples", "HG002", "HG002_CMRG_SV.vcf.gz")
-        cmrg_snv = os.path.join(base_dir, "data_store", "samples", "HG002", "HG002_CMRG_smallvar.vcf.gz")
+        from .models import get_data_store_dir
+        data_store_dir = get_data_store_dir()
+        cmrg_sv = os.path.join(data_store_dir, "samples", "HG002", "HG002_CMRG_SV.vcf.gz")
+        cmrg_snv = os.path.join(data_store_dir, "samples", "HG002", "HG002_CMRG_smallvar.vcf.gz")
 
         # Load CMRG benchmark gene coordinates
-        cmrg_bed = os.path.join(base_dir, "data_store", "samples", "HG002", "GRCh38_CMRG_benchmark_gene_coordinates.bed")
+        cmrg_bed = os.path.join(data_store_dir, "samples", "HG002", "GRCh38_CMRG_benchmark_gene_coordinates.bed")
         gene_intervals = []
         if os.path.exists(cmrg_bed):
             with open(cmrg_bed, "r") as f:

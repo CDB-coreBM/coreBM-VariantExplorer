@@ -22,6 +22,12 @@ ENV/
 HG002_GRCh38_ONT-UL_UCSC_20200508.phased.bam.bai
 data_store/samples/HG002/HG002_GRCh38_1_22_v4.2.1_benchmark.vcf.gz*
 
+# Runtime SQLite databases & local data store (moved to /data/palantir_apps/variant_explorer)
+*.db
+*.db-wal
+*.db-shm
+data_store/
+
 # IDE and OS artifacts
 .DS_Store
 .vscode/

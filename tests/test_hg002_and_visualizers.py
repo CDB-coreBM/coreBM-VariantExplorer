@@ -317,7 +317,8 @@ class TestHG002AndVisualizers(unittest.TestCase):
     def test_chr16_bam_coverage_and_hba_variant(self):
         """Verify HG002 BAM covers chr16 (HBA locus) and HBA2 splice acceptor variant exists."""
         import pysam
-        bam_path = 'data_store/samples/HG002/HG002_phased.bam'
+        from variant_explorer.models import get_data_store_dir
+        bam_path = os.path.join(get_data_store_dir(), 'samples', 'HG002', 'HG002_phased.bam')
         self.assertTrue(os.path.exists(bam_path))
         bf = pysam.AlignmentFile(bam_path, 'rb')
         chr16_reads = list(bf.fetch('chr16', 220000, 230000))

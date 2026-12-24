@@ -6,12 +6,49 @@ import json
 from typing import Optional, List, Dict, Any
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DEFAULT_DB_PATH = os.path.join(BASE_DIR, "variant_explorer.db")
+EXTERNAL_DATA_ROOT = "/data/palantir_apps/variant_explorer"
+
+
+def get_data_dir() -> str:
+    """Resolve the Variant Explorer data root (env > /data/palantir_apps/variant_explorer > repo)."""
+    env_root = (os.environ.get("VARIANT_EXPLORER_DATA_ROOT") or "").strip()
+    if env_root:
+        return env_root
+    if os.path.isdir(EXTERNAL_DATA_ROOT):
+        return EXTERNAL_DATA_ROOT
+    return BASE_DIR
+
+
+def get_data_store_dir() -> str:
+    """Resolve the Variant Explorer data_store directory (env > external data_store > repo data_store)."""
+    env_dir = (os.environ.get("VARIANT_EXPLORER_DATA_DIR") or "").strip()
+    if env_dir:
+        return env_dir
+    if os.path.isdir(EXTERNAL_DATA_ROOT):
+        return os.path.join(EXTERNAL_DATA_ROOT, "data_store")
+    return os.path.join(BASE_DIR, "data_store")
+
+
+def get_default_db_path() -> str:
+    """Resolve the default SQLite DB path (env > external DB > repo DB)."""
+    env_db = (os.environ.get("VARIANT_EXPLORER_DB") or "").strip()
+    if env_db:
+        return env_db
+    if os.path.isdir(EXTERNAL_DATA_ROOT):
+        return os.path.join(EXTERNAL_DATA_ROOT, "variant_explorer.db")
+    return os.path.join(BASE_DIR, "variant_explorer.db")
+
+
+DEFAULT_DB_PATH = get_default_db_path()
 
 
 def get_db_connection(db_path: Optional[str] = None) -> sqlite3.Connection:
     """Returns an optimized SQLite connection with dictionary row access and WAL mode."""
-    target_path = db_path or os.environ.get("VARIANT_EXPLORER_DB", DEFAULT_DB_PATH)
+    target_path = db_path or get_default_db_path()
+    if target_path != ":memory:":
+        parent = os.path.dirname(os.path.abspath(target_path))
+        if parent:
+            os.makedirs(parent, exist_ok=True)
     try:
         from corebm_kit import get_sqlite_connection
         conn = get_sqlite_connection(target_path)
